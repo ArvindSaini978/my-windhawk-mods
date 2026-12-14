@@ -6,6 +6,7 @@ body:
     attributes:
       label: Issue Type
       description: Select the category that best describes your issue.
+      multiple: true
       options:
         - Bug Report
         - Feature Request
@@ -20,6 +21,7 @@ body:
     attributes:
       label: Mod Name / ID
       description: Which mod does this apply to?
+      multiple: true
       options:
         - Drag to Scroll (drag-to-scroll)
         - Dynamic Explorer Command Bar (dynamic-explorer-command-bar)
