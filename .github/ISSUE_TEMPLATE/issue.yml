@@ -32,27 +32,34 @@ body:
   - type: textarea
     id: description
     attributes:
-      label: Description
-      description: >
-        Describe the bug, feature, or improvement clearly.
-        For bugs: include steps to reproduce and what happened vs. what you expected.
-        For features: explain how you want it to behave.
+      label: Describe the Issue or Feature Request
+      description: "**Bugs:** steps to reproduce & actual vs. expected behavior. **Features:** what you want added & how it should work."
+      placeholder: |
+        Describe your issue, bug, or feature request clearly...
+        - For bugs: steps to reproduce & what happened vs. expected
+        - For features: what you want added & how it should work
+        - Mention any specific app or mod setting involved
     validations:
       required: true
 
   - type: input
     id: environment
     attributes:
-      label: Environment (for bugs & compatibility issues)
-      description: Optional for feature requests, helpful for troubleshooting bugs.
-      placeholder: "e.g., Windows 11 24H2 | Windhawk v1.5.1 | Mod v1.2.0 | App: Chrome"
+      label: Environment (Optional)
+      description: Helpful for bugs and compatibility issues (skip for general feature requests).
+      placeholder: "e.g., Windows 11 24H2 | Windhawk v1.7.3 | Mod v1.1.0 | App: Chrome"
     validations:
       required: false
 
   - type: textarea
     id: context
     attributes:
-      label: Additional Context / References
-      description: Optional screenshots, GIFs, Windhawk logs (.txt/.log), mod settings, or links to similar mods/tools.
+      label: Additional Context, Screenshots, or Logs (Optional)
+      description: Attach files directly below or paste links and settings.
+      placeholder: |
+        Add any extra details or attach files below...
+        - Screenshots, GIFs, or short screen recordings
+        - Windhawk logs (.txt / .log) or exported mod settings
+        - Links to related issues, mods, or references
     validations:
       required: false
