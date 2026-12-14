@@ -1,0 +1,58 @@
+name: Open an Issue
+description: Report a bug, request a feature, suggest an improvement, or ask a general question
+body:
+  - type: dropdown
+    id: issue_type
+    attributes:
+      label: Issue Type
+      description: Select the category that best describes your issue.
+      options:
+        - Bug Report
+        - Feature Request
+        - Improvement / Enhancement
+        - Compatibility Issue
+        - Question / General
+    validations:
+      required: true
+
+  - type: dropdown
+    id: mod
+    attributes:
+      label: Mod Name / ID
+      description: Which mod does this apply to?
+      options:
+        - Drag to Scroll (drag-to-scroll)
+        - Dynamic Explorer Command Bar (dynamic-explorer-command-bar)
+        - Explorer Custom Shortcuts (explorer-custom-shortcuts)
+        - WinRAR Tweaks (winrar-tweaks)
+        - New Mod Idea / General
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: >
+        Describe the bug, feature, or improvement clearly.
+        For bugs: include steps to reproduce and what happened vs. what you expected.
+        For features: explain how you want it to behave.
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment (for bugs & compatibility issues)
+      description: Optional for feature requests, helpful for troubleshooting bugs.
+      placeholder: "e.g., Windows 11 24H2 | Windhawk v1.5.1 | Mod v1.2.0 | App: Chrome"
+    validations:
+      required: false
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional Context / References
+      description: Optional screenshots, GIFs, Windhawk logs (.txt/.log), mod settings, or links to similar mods/tools.
+    validations:
+      required: false
