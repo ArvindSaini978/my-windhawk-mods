@@ -180,20 +180,22 @@ While **Continuous Cruising**, **Out-of-Bounds Dragging**, and **Inertial Scroll
 struct ScrollTypes {
     static constexpr ULONG_PTR kMaskExtraInfo = 0x5343524C;    // Tag: 'SCRL'
     static constexpr ULONG_PTR kReplayExtraInfo = 0x5245504C;  // Tag: 'REPL'
-    static constexpr int kSmoothScrollChunk = 15;
+    static constexpr int kSmoothScrollChunk = 5;
+    static constexpr int kWorkerSmoothChunk = 1;
     static constexpr int kMaxWheelDelta = 32400;
     static constexpr ULONGLONG kGracePeriodMs = 250;
+    static constexpr int kWorkerTickMs = 8;
 
     // Inertial scrolling physics & release detection parameters
-    static constexpr int kCoastSmoothChunk = 5;
     static constexpr double kMinLaunchSpeedPxPerSec = 45.0;
     static constexpr double kMinCruiseLaunchSpeedPxPerSec = 45.0;
     static constexpr double kMaxLaunchSpeedPxPerSec = 4500.0;
     static constexpr double kVelocityWindowSec = 0.100;
     static constexpr double kPauseRampStartSec = 0.035;
     static constexpr double kPauseCutoffSec = 0.095;
-    static constexpr double kStopSpeedSmoothPxPerSec = 30.0;
-    static constexpr double kStopSpeedDiscretePxPerSec = 60.0;
+    static constexpr double kStopSpeedSmoothPxPerSec = 36.0;
+    static constexpr double kDiscreteStopLinesPerSec = 4.5;
+    static constexpr double kSteppedWheelNotchesPerSec = 2.5;
     static constexpr double kMinTauSec = 0.10;
     static constexpr double kMaxTauSec = 0.85;
     static constexpr double kMaxCoastDurationSec = 5.0;
@@ -263,6 +265,22 @@ struct ScrollTypes {
         const int clamped = std::clamp(glideSetting, 1, 100);
         const double t = static_cast<double>(clamped - 1) / 99.0;
         return kMinTauSec + t * (kMaxTauSec - kMinTauSec);
+    }
+
+    // Compute crisp coast stop speed tailored to pixel-smooth, stepped-wheel,
+    // and discrete line-by-line Win32 controls
+    static double ComputeCoastStopSpeed(bool isDiscrete,
+                                        bool smoothWheel,
+                                        double pixelsPerNotch) {
+        if (isDiscrete) {
+            return std::max(kMinLaunchSpeedPxPerSec,
+                            pixelsPerNotch * kDiscreteStopLinesPerSec);
+        }
+        if (!smoothWheel) {
+            return std::max(kMinLaunchSpeedPxPerSec,
+                            pixelsPerNotch * kSteppedWheelNotchesPerSec);
+        }
+        return kStopSpeedSmoothPxPerSec;
     }
 };
 
@@ -924,10 +942,11 @@ struct VelocityTracker {
         }
 
         // Compute dynamic flick boost factor matching v1.2.0 125 Hz feel curve
+        // while weighting EMA heavily to eliminate Win32 message-jitter surging
         double velocityFactor = 1.0;
         if (velocityMode > 0) {
             const double blendedSpeed =
-                (instSpeed * 0.65) + (emaSpeedPxPerSec * 0.35);
+                (emaSpeedPxPerSec * 0.80) + (instSpeed * 0.20);
             const double equiv125HzDist = blendedSpeed * 0.008;
 
             double slope = 0.02;
@@ -1296,16 +1315,19 @@ struct ScrollDispatcher {
         outTarget = hTarget;
 
         // Match classic Win32 controls that prefer discrete line/character
-        // scroll steps
+        // scroll steps, while letting modern Windows 11 Notepad (RichEditD2DPT)
+        // use native pixel-smooth WM_MOUSEWHEEL scrolling
         WCHAR lowerCls[64] = {};
         for (int i = 0; cls[i] && i < 63; ++i) {
             lowerCls[i] = static_cast<WCHAR>(towlower(cls[i]));
         }
 
-        return (_wcsicmp(cls, L"SysListView32") == 0 ||
-                _wcsicmp(cls, L"SysTreeView32") == 0 ||
-                _wcsicmp(cls, L"Edit") == 0 || _wcsicmp(cls, L"ListBox") == 0 ||
-                wcsstr(lowerCls, L"richedit") != nullptr);
+        const bool isModernD2DRichEdit = (_wcsicmp(cls, L"RichEditD2DPT") == 0);
+        return (
+            _wcsicmp(cls, L"SysListView32") == 0 ||
+            _wcsicmp(cls, L"SysTreeView32") == 0 ||
+            _wcsicmp(cls, L"Edit") == 0 || _wcsicmp(cls, L"ListBox") == 0 ||
+            (!isModernD2DRichEdit && wcsstr(lowerCls, L"richedit") != nullptr));
     }
 
     // Extract whole scroll steps from floating-point accumulator while
@@ -1473,6 +1495,107 @@ struct ScrollDispatcher {
 // Manage the shared background worker thread for continuous cruising and
 // inertial coasting
 struct CruiseController {
+    // VSync-locked frame pacer (DwmFlush) with power-safe high-resolution
+    // waitable timer fallback: loads dwmapi lazily on the worker thread, stays
+    // unarmed while idle, and guards against immediate returns in RDP/sleep
+    struct HighResPacer {
+        using DwmFlush_t = HRESULT(WINAPI*)();
+        static constexpr DWORD kHighResTimerFlag = 0x00000002;
+        static constexpr DWORD kLoadSearchSystem32 = 0x00000800;
+
+        HMODULE hDwmApi;
+        DwmFlush_t pDwmFlush;
+        HANDLE hTimer;
+        int fastFlushStreak;
+
+        HighResPacer()
+            : hDwmApi(nullptr),
+              pDwmFlush(nullptr),
+              hTimer(nullptr),
+              fastFlushStreak(0) {
+            hDwmApi =
+                LoadLibraryExW(L"dwmapi.dll", nullptr, kLoadSearchSystem32);
+            if (hDwmApi) {
+                pDwmFlush = reinterpret_cast<DwmFlush_t>(
+                    GetProcAddress(hDwmApi, "DwmFlush"));
+            }
+            hTimer = CreateWaitableTimerExW(nullptr, nullptr, kHighResTimerFlag,
+                                            TIMER_MODIFY_STATE | SYNCHRONIZE);
+        }
+
+        ~HighResPacer() {
+            if (hTimer) {
+                CancelWaitableTimer(hTimer);
+                CloseHandle(hTimer);
+                hTimer = nullptr;
+            }
+            if (hDwmApi) {
+                FreeLibrary(hDwmApi);
+                hDwmApi = nullptr;
+                pDwmFlush = nullptr;
+            }
+        }
+
+        HighResPacer(const HighResPacer&) = delete;
+        HighResPacer& operator=(const HighResPacer&) = delete;
+
+        // Sleep for intervalMs while staying immediately wakeable by stopEvent
+        bool WaitInterruptible(HANDLE stopEvent, int intervalMs) {
+            if (WaitForSingleObject(stopEvent, 0) == WAIT_OBJECT_0) {
+                return false;
+            }
+            if (hTimer) {
+                LARGE_INTEGER dueTime = {};
+                dueTime.QuadPart = -static_cast<LONGLONG>(intervalMs) * 10000LL;
+                if (SetWaitableTimer(hTimer, &dueTime, 0, nullptr, nullptr,
+                                     FALSE)) {
+                    HANDLE waitHandles[2] = {stopEvent, hTimer};
+                    DWORD res =
+                        WaitForMultipleObjects(2, waitHandles, FALSE, INFINITE);
+                    if (res == WAIT_OBJECT_0 || res == WAIT_FAILED) {
+                        CancelWaitableTimer(hTimer);
+                        return false;
+                    }
+                    return true;
+                }
+            }
+            return WaitForSingleObject(stopEvent,
+                                       static_cast<DWORD>(intervalMs)) !=
+                   WAIT_OBJECT_0;
+        }
+
+        // Wait for the next display VSync via DwmFlush, automatically falling
+        // back to WaitInterruptible if DWM isn't pacing
+        bool WaitNextFrame(HANDLE stopEvent, int fallbackIntervalMs) {
+            if (WaitForSingleObject(stopEvent, 0) == WAIT_OBJECT_0) {
+                return false;
+            }
+            if (pDwmFlush) {
+                const int64_t t0 = VelocityTracker::NowQpc();
+                const HRESULT hr = pDwmFlush();
+                if (WaitForSingleObject(stopEvent, 0) == WAIT_OBJECT_0) {
+                    return false;
+                }
+                const double elapsedMs = VelocityTracker::QpcDeltaSec(
+                                             t0, VelocityTracker::NowQpc()) *
+                                         1000.0;
+                if (SUCCEEDED(hr)) {
+                    if (elapsedMs >= 1.5) {
+                        fastFlushStreak = 0;
+                        return true;
+                    }
+                    // Allow a single short wake when initially locking phase,
+                    // then stay on the timer fallback until VSync paces again
+                    if (fastFlushStreak == 0) {
+                        fastFlushStreak = 1;
+                        return true;
+                    }
+                }
+            }
+            return WaitInterruptible(stopEvent, fallbackIntervalMs);
+        }
+    };
+
     // Compute signed scroll-directed pixel velocity matching current cruising
     // rate (returns 0.0 if within deadzone or out of bounds)
     static double ComputeCruiseCoastVelocity(
@@ -1485,8 +1608,8 @@ struct CruiseController {
             return 0.0;
         }
 
-        // Cruising ticks at 50 Hz (20 ms) with 0.035 notches/tick (1.75
-        // notches/sec), and 3x lines/notch for discrete Win32 controls
+        // Match QPC-integrated cruising rates: 1.75 notches/sec for wheel
+        // targets and 5.25 lines/sec for discrete Win32 controls
         const double rateMultiplier = ctx.isDiscrete ? 5.25 : 1.75;
 
         if (ctx.axis == ScrollTypes::DragAxis::VerticalOnly) {
@@ -1620,8 +1743,12 @@ struct CruiseController {
         const ScrollTypes::CruiseContext& ctx,
         POINT curPt) {
         const double coastVel = ComputeCruiseCoastVelocity(ctx, curPt);
+        const double minCoastSpeed = std::max(
+            ScrollTypes::kMinCruiseLaunchSpeedPxPerSec,
+            ScrollTypes::ComputeCoastStopSpeed(ctx.isDiscrete, ctx.smooth_wheel,
+                                               ctx.pixels_per_notch));
         const bool canCoast =
-            std::abs(coastVel) >= ScrollTypes::kMinCruiseLaunchSpeedPxPerSec &&
+            std::abs(coastVel) > minCoastSpeed &&
             ScrollDispatcher::IsSameProcessWindow(ctx.targetHwnd);
 
         bool transitionedToCoast = false;
@@ -1704,11 +1831,13 @@ struct CruiseController {
         }
     }
 
-    // Run continuous hands-free scrolling loop at ~50 Hz
-    static bool RunCruiseLoop(const ScrollTypes::CruiseContext& ctx) {
+    // Run VSync-paced, QPC dt-integrated hands-free cruising loop
+    static bool RunCruiseLoop(const ScrollTypes::CruiseContext& ctx,
+                              HighResPacer& pacer) {
         double cruiseAccumY = 0.0;
         double cruiseAccumX = 0.0;
         ULONGLONG remoteButtonDownSince = 0;
+        int64_t prevQpc = VelocityTracker::NowQpc();
 
         while (RuntimeState::state.load(std::memory_order_acquire) ==
                    ScrollTypes::ScrollState::Cruising &&
@@ -1796,73 +1925,82 @@ struct CruiseController {
                 return true;
             }
 
-            int distX = (ctx.axis == ScrollTypes::DragAxis::HorizontalOnly)
-                            ? (curPt.x - ctx.anchorPt.x)
-                            : 0;
-            int distY = (ctx.axis == ScrollTypes::DragAxis::VerticalOnly)
-                            ? (curPt.y - ctx.anchorPt.y)
-                            : 0;
+            const int64_t nowQpc = VelocityTracker::NowQpc();
+            double dt = VelocityTracker::QpcDeltaSec(prevQpc, nowQpc);
+            prevQpc = nowQpc;
+            dt = std::clamp(dt, 0.0, 0.050);
 
-            // Accumulate and dispatch vertical or horizontal cruise steps
-            if (ctx.axis == ScrollTypes::DragAxis::VerticalOnly &&
-                std::abs(distY) >= ctx.deadzone) {
-                double directionY = ctx.touch_style ? 1.0 : -1.0;
-                double notchRateY =
-                    static_cast<double>(distY) / ctx.pixels_per_notch;
+            if (dt > 0.0) {
+                int distX = (ctx.axis == ScrollTypes::DragAxis::HorizontalOnly)
+                                ? (curPt.x - ctx.anchorPt.x)
+                                : 0;
+                int distY = (ctx.axis == ScrollTypes::DragAxis::VerticalOnly)
+                                ? (curPt.y - ctx.anchorPt.y)
+                                : 0;
 
-                if (ctx.isDiscrete) {
-                    cruiseAccumY += notchRateY * directionY * 0.035 * 3.0;
-                    if (int lines =
-                            ScrollDispatcher::TakeWholeSteps(cruiseAccumY, 1)) {
-                        ScrollDispatcher::DispatchVertical(
-                            lines, ctx.targetHwnd, true, ctx.smooth_wheel,
-                            ctx.anchorPt);
-                    }
-                } else {
-                    cruiseAccumY +=
-                        notchRateY * directionY * WHEEL_DELTA * 0.035;
-                    int step = ctx.smooth_wheel
-                                   ? ScrollTypes::kSmoothScrollChunk
-                                   : WHEEL_DELTA;
-                    if (int chunks = ScrollDispatcher::TakeWholeSteps(
-                            cruiseAccumY, step)) {
-                        ScrollDispatcher::DispatchVertical(
-                            chunks, ctx.targetHwnd, false, ctx.smooth_wheel,
-                            ctx.anchorPt);
-                    }
-                }
-            } else if (ctx.axis == ScrollTypes::DragAxis::HorizontalOnly &&
-                       ctx.enable_horizontal &&
-                       std::abs(distX) >= ctx.deadzone) {
-                double directionX = ctx.touch_style ? -1.0 : 1.0;
-                double notchRateX =
-                    static_cast<double>(distX) / ctx.pixels_per_notch;
+                // Accumulate and dispatch vertical or horizontal cruise steps
+                // using real elapsed dt so speed is timer-resolution
+                // independent
+                if (ctx.axis == ScrollTypes::DragAxis::VerticalOnly &&
+                    std::abs(distY) >= ctx.deadzone) {
+                    const double directionY = ctx.touch_style ? 1.0 : -1.0;
+                    const double notchRateY =
+                        static_cast<double>(distY) / ctx.pixels_per_notch;
 
-                if (ctx.isDiscrete) {
-                    cruiseAccumX += notchRateX * directionX * 0.035 * 3.0;
-                    if (int chars =
-                            ScrollDispatcher::TakeWholeSteps(cruiseAccumX, 1)) {
-                        ScrollDispatcher::DispatchHorizontal(
-                            chars, ctx.targetHwnd, true, ctx.smooth_wheel,
-                            ctx.anchorPt);
+                    if (ctx.isDiscrete) {
+                        cruiseAccumY += notchRateY * directionY * 5.25 * dt;
+                        if (int lines = ScrollDispatcher::TakeWholeSteps(
+                                cruiseAccumY, 1)) {
+                            ScrollDispatcher::DispatchVertical(
+                                lines, ctx.targetHwnd, true, ctx.smooth_wheel,
+                                ctx.anchorPt);
+                        }
+                    } else {
+                        cruiseAccumY +=
+                            notchRateY * directionY * WHEEL_DELTA * 1.75 * dt;
+                        const int step = ctx.smooth_wheel
+                                             ? ScrollTypes::kWorkerSmoothChunk
+                                             : WHEEL_DELTA;
+                        if (int chunks = ScrollDispatcher::TakeWholeSteps(
+                                cruiseAccumY, step)) {
+                            ScrollDispatcher::DispatchVertical(
+                                chunks, ctx.targetHwnd, false, ctx.smooth_wheel,
+                                ctx.anchorPt, true, step);
+                        }
                     }
-                } else {
-                    cruiseAccumX +=
-                        notchRateX * directionX * WHEEL_DELTA * 0.035;
-                    int step = ctx.smooth_wheel
-                                   ? ScrollTypes::kSmoothScrollChunk
-                                   : WHEEL_DELTA;
-                    if (int chunks = ScrollDispatcher::TakeWholeSteps(
-                            cruiseAccumX, step)) {
-                        ScrollDispatcher::DispatchHorizontal(
-                            chunks, ctx.targetHwnd, false, ctx.smooth_wheel,
-                            ctx.anchorPt);
+                } else if (ctx.axis == ScrollTypes::DragAxis::HorizontalOnly &&
+                           ctx.enable_horizontal &&
+                           std::abs(distX) >= ctx.deadzone) {
+                    const double directionX = ctx.touch_style ? -1.0 : 1.0;
+                    const double notchRateX =
+                        static_cast<double>(distX) / ctx.pixels_per_notch;
+
+                    if (ctx.isDiscrete) {
+                        cruiseAccumX += notchRateX * directionX * 5.25 * dt;
+                        if (int chars = ScrollDispatcher::TakeWholeSteps(
+                                cruiseAccumX, 1)) {
+                            ScrollDispatcher::DispatchHorizontal(
+                                chars, ctx.targetHwnd, true, ctx.smooth_wheel,
+                                ctx.anchorPt);
+                        }
+                    } else {
+                        cruiseAccumX +=
+                            notchRateX * directionX * WHEEL_DELTA * 1.75 * dt;
+                        const int step = ctx.smooth_wheel
+                                             ? ScrollTypes::kWorkerSmoothChunk
+                                             : WHEEL_DELTA;
+                        if (int chunks = ScrollDispatcher::TakeWholeSteps(
+                                cruiseAccumX, step)) {
+                            ScrollDispatcher::DispatchHorizontal(
+                                chunks, ctx.targetHwnd, false, ctx.smooth_wheel,
+                                ctx.anchorPt, true, step);
+                        }
                     }
                 }
             }
 
-            if (WaitForSingleObject(RuntimeState::stopEvent, 20) ==
-                WAIT_OBJECT_0) {
+            if (!pacer.WaitNextFrame(RuntimeState::stopEvent,
+                                     ScrollTypes::kWorkerTickMs)) {
                 SharedCruiseManager::ClearSelf();
                 return false;
             }
@@ -1872,12 +2010,12 @@ struct CruiseController {
 
     // Run power-safe, QPC-integrated exponential decay loop for inertial
     // coasting without altering global OS timer resolution
-    static bool RunCoastLoop(const ScrollTypes::CoastContext& ctx) {
+    static bool RunCoastLoop(const ScrollTypes::CoastContext& ctx,
+                             HighResPacer& pacer) {
         double vel = ctx.velocityPxPerSec;
         double coastAccum = 0.0;
-        const double stopSpeed = (ctx.isDiscrete || !ctx.smooth_wheel)
-                                     ? ScrollTypes::kStopSpeedDiscretePxPerSec
-                                     : ScrollTypes::kStopSpeedSmoothPxPerSec;
+        const double stopSpeed = ScrollTypes::ComputeCoastStopSpeed(
+            ctx.isDiscrete, ctx.smooth_wheel, ctx.pixels_per_notch);
 
         const int64_t startQpc = VelocityTracker::NowQpc();
         int64_t prevQpc = startQpc;
@@ -1887,8 +2025,8 @@ struct CruiseController {
                    ScrollTypes::ScrollState::Coasting &&
                RuntimeState::cruiseGen.load(std::memory_order_acquire) ==
                    ctx.generation) {
-            if (WaitForSingleObject(RuntimeState::stopEvent, 10) ==
-                WAIT_OBJECT_0) {
+            if (!pacer.WaitNextFrame(RuntimeState::stopEvent,
+                                     ScrollTypes::kWorkerTickMs)) {
                 return false;
             }
 
@@ -1945,8 +2083,8 @@ struct CruiseController {
 
             dt = std::clamp(dt, 0.0005, 0.050);
 
-            // Analytical exponential integral: exact distance regardless of
-            // OS timer wake granularity
+            // Analytical exponential integral: exact distance across any
+            // monitor refresh rate or timer wake granularity
             const double decay = std::exp(-dt / ctx.tauSec);
             const double stepPx = vel * ctx.tauSec * (1.0 - decay);
             vel *= decay;
@@ -1964,7 +2102,7 @@ struct CruiseController {
                     coastAccum += stepPx * (static_cast<double>(WHEEL_DELTA) /
                                             ctx.pixels_per_notch);
                     const int step = ctx.smooth_wheel
-                                         ? ScrollTypes::kCoastSmoothChunk
+                                         ? ScrollTypes::kWorkerSmoothChunk
                                          : WHEEL_DELTA;
                     if (int chunks = ScrollDispatcher::TakeWholeSteps(
                             coastAccum, step)) {
@@ -1987,7 +2125,7 @@ struct CruiseController {
                     coastAccum += stepPx * (static_cast<double>(WHEEL_DELTA) /
                                             ctx.pixels_per_notch);
                     const int step = ctx.smooth_wheel
-                                         ? ScrollTypes::kCoastSmoothChunk
+                                         ? ScrollTypes::kWorkerSmoothChunk
                                          : WHEEL_DELTA;
                     if (int chunks = ScrollDispatcher::TakeWholeSteps(
                             coastAccum, step)) {
@@ -2008,6 +2146,7 @@ struct CruiseController {
 
     // Shared background worker dispatching both Cruising and Coasting phases
     static DWORD WINAPI WorkerThreadProc(LPVOID) {
+        HighResPacer pacer;
         HANDLE handles[2] = {RuntimeState::stopEvent,
                              RuntimeState::cruiseEvent};
         while (true) {
@@ -2035,11 +2174,11 @@ struct CruiseController {
             }
 
             if (activeState == ScrollTypes::ScrollState::Cruising) {
-                if (!RunCruiseLoop(cruiseSnapshot)) {
+                if (!RunCruiseLoop(cruiseSnapshot, pacer)) {
                     return 0;
                 }
             } else if (activeState == ScrollTypes::ScrollState::Coasting) {
-                if (!RunCoastLoop(coastSnapshot)) {
+                if (!RunCoastLoop(coastSnapshot, pacer)) {
                     return 0;
                 }
             }
@@ -2122,7 +2261,15 @@ struct CruiseController {
         const double dir = (axis == ScrollTypes::DragAxis::HorizontalOnly)
                                ? (cfg.touch_style ? -1.0 : 1.0)
                                : (cfg.touch_style ? 1.0 : -1.0);
-        const double scrollVel = boostedAxisVel * dir;
+        const double scrollVel = std::clamp(
+            boostedAxisVel * dir, -ScrollTypes::kMaxLaunchSpeedPxPerSec,
+            ScrollTypes::kMaxLaunchSpeedPxPerSec);
+        const double stopSpeed = ScrollTypes::ComputeCoastStopSpeed(
+            RuntimeState::scrollTargetIsDiscrete, cfg.smooth_wheel,
+            cfg.pixels_per_notch);
+        if (std::abs(scrollVel) <= stopSpeed) {
+            return false;
+        }
 
         HWND target = RuntimeState::scrollTargetHwnd;
         HWND root = ScrollDispatcher::GetWindowRoot(
@@ -2157,7 +2304,11 @@ struct CruiseController {
         }
 
         const double coastVel = ComputeCruiseCoastVelocity(cctx, curPt);
-        if (std::abs(coastVel) < ScrollTypes::kMinCruiseLaunchSpeedPxPerSec) {
+        const double minCoastSpeed = std::max(
+            ScrollTypes::kMinCruiseLaunchSpeedPxPerSec,
+            ScrollTypes::ComputeCoastStopSpeed(
+                cctx.isDiscrete, cctx.smooth_wheel, cctx.pixels_per_notch));
+        if (std::abs(coastVel) <= minCoastSpeed) {
             return false;
         }
 
