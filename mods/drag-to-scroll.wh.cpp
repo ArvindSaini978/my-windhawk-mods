@@ -1315,19 +1315,16 @@ struct ScrollDispatcher {
         outTarget = hTarget;
 
         // Match classic Win32 controls that prefer discrete line/character
-        // scroll steps, while letting modern Windows 11 Notepad (RichEditD2DPT)
-        // use native pixel-smooth WM_MOUSEWHEEL scrolling
+        // scroll steps
         WCHAR lowerCls[64] = {};
         for (int i = 0; cls[i] && i < 63; ++i) {
             lowerCls[i] = static_cast<WCHAR>(towlower(cls[i]));
         }
 
-        const bool isModernD2DRichEdit = (_wcsicmp(cls, L"RichEditD2DPT") == 0);
-        return (
-            _wcsicmp(cls, L"SysListView32") == 0 ||
-            _wcsicmp(cls, L"SysTreeView32") == 0 ||
-            _wcsicmp(cls, L"Edit") == 0 || _wcsicmp(cls, L"ListBox") == 0 ||
-            (!isModernD2DRichEdit && wcsstr(lowerCls, L"richedit") != nullptr));
+        return (_wcsicmp(cls, L"SysListView32") == 0 ||
+                _wcsicmp(cls, L"SysTreeView32") == 0 ||
+                _wcsicmp(cls, L"Edit") == 0 || _wcsicmp(cls, L"ListBox") == 0 ||
+                wcsstr(lowerCls, L"richedit") != nullptr);
     }
 
     // Extract whole scroll steps from floating-point accumulator while
