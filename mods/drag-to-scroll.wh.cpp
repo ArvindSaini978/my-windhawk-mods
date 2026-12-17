@@ -1155,7 +1155,6 @@ struct RuntimeState {
     inline static std::atomic<uint32_t> cruiseGen{0};
     inline static std::atomic<ULONGLONG> lastScrollEndTime{0};
     inline static std::atomic<bool> ctrlHeldFromDrag{false};
-    inline static std::atomic<HWND> coastRootHwnd{nullptr};
     inline static std::atomic<bool> swallowRButtonUp{false};
     inline static std::atomic<UINT> swallowButtonUp{0};
 
@@ -1173,7 +1172,6 @@ struct RuntimeState {
     inline static DWORD captureThreadId = 0;
     inline static HWND scrollTargetHwnd = nullptr;
     inline static bool scrollTargetIsDiscrete = false;
-    inline static bool pendingStartedFromCoast = false;
     inline static bool replayTapOnRButtonUp = false;
     inline static POINT anchorPt = {0, 0};
     inline static POINT lastPt = {0, 0};
@@ -1737,7 +1735,6 @@ struct CruiseController {
         RuntimeState::coastCtx.generation = nextGen;
 
         SharedCruiseManager::ClearSelf();
-        RuntimeState::coastRootHwnd.store(rootHwnd, std::memory_order_release);
         RuntimeState::ctrlHeldFromDrag.store(ctrlHeldFromDrag,
                                              std::memory_order_release);
         if (setDrainGrace) {
@@ -1859,8 +1856,6 @@ struct CruiseController {
                     RuntimeState::lastScrollEndTime.store(
                         GetTickCount64(), std::memory_order_relaxed);
                 }
-                RuntimeState::coastRootHwnd.store(nullptr,
-                                                  std::memory_order_release);
                 RuntimeState::state.store(ScrollTypes::ScrollState::Idle,
                                           std::memory_order_release);
                 if (RuntimeState::scrollTargetHwnd == ctx.targetHwnd) {
@@ -2377,13 +2372,6 @@ struct InputEngine {
         return vk == VK_CONTROL || vk == VK_LCONTROL || vk == VK_RCONTROL;
     }
 
-    static bool IsClientButtonDown(UINT msg) {
-        return msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK ||
-               msg == WM_RBUTTONDOWN || msg == WM_RBUTTONDBLCLK ||
-               msg == WM_MBUTTONDOWN || msg == WM_MBUTTONDBLCLK ||
-               msg == WM_XBUTTONDOWN || msg == WM_XBUTTONDBLCLK;
-    }
-
     static bool IsMatchingButtonUp(UINT msg, UINT expectedClientUp) {
         switch (expectedClientUp) {
             case WM_LBUTTONUP:
@@ -2477,8 +2465,6 @@ struct InputEngine {
             if (RuntimeState::state.load(std::memory_order_relaxed) ==
                 ScrollTypes::ScrollState::Coasting) {
                 RuntimeState::cruiseGen.fetch_add(1, std::memory_order_acq_rel);
-                RuntimeState::coastRootHwnd.store(nullptr,
-                                                  std::memory_order_release);
                 RuntimeState::ctrlHeldFromDrag.store(false,
                                                      std::memory_order_release);
                 if (clearGracePeriod) {
@@ -2572,14 +2558,14 @@ struct InputEngine {
 
         const UINT upToSwallow = MapButtonDownToClientUp(m);
 
-        // Reset cruise/coast-cancel button-up swallow tracker on any fresh
-        // client or non-client button-down
+        // Reset cruise-cancel button-up swallow tracker on any fresh client or
+        // non-client button-down
         if (upToSwallow != 0) {
             RuntimeState::swallowButtonUp.store(0, std::memory_order_relaxed);
         }
 
         // Swallow the matching client or non-client button-up from a click that
-        // cancelled cruising or coasting
+        // cancelled cruising
         UINT expectedUp =
             RuntimeState::swallowButtonUp.load(std::memory_order_relaxed);
         if (expectedUp != 0 && IsMatchingButtonUp(m, expectedUp)) {
@@ -2625,7 +2611,6 @@ struct InputEngine {
                             1, std::memory_order_acq_rel);
                         RuntimeState::ctrlHeldFromDrag.store(
                             false, std::memory_order_release);
-                        RuntimeState::pendingStartedFromCoast = false;
                         RuntimeState::replayTapOnRButtonUp = false;
                         RuntimeState::state.store(
                             ScrollTypes::ScrollState::Idle,
@@ -2681,8 +2666,6 @@ struct InputEngine {
                             0, std::memory_order_relaxed);
                         RuntimeState::cruiseGen.fetch_add(
                             1, std::memory_order_acq_rel);
-                        RuntimeState::coastRootHwnd.store(
-                            nullptr, std::memory_order_release);
                         RuntimeState::ctrlHeldFromDrag.store(
                             false, std::memory_order_release);
                         RuntimeState::state.store(
@@ -2755,8 +2738,6 @@ struct InputEngine {
                             GetTickCount64(), std::memory_order_relaxed);
                         RuntimeState::cruiseGen.fetch_add(
                             1, std::memory_order_acq_rel);
-                        RuntimeState::coastRootHwnd.store(
-                            nullptr, std::memory_order_release);
                         RuntimeState::ctrlHeldFromDrag.store(
                             false, std::memory_order_release);
                         RuntimeState::state.store(
@@ -2811,7 +2792,6 @@ struct InputEngine {
                         GetCapture() != RuntimeState::captureHwnd) {
                         RuntimeState::captureHwnd = nullptr;
                         RuntimeState::captureThreadId = 0;
-                        RuntimeState::pendingStartedFromCoast = false;
                         RuntimeState::lastScrollEndTime.store(
                             0, std::memory_order_relaxed);
                         RuntimeState::ctrlHeldFromDrag.store(
@@ -2980,7 +2960,7 @@ struct InputEngine {
                         // User released Ctrl before leaving the deadzone:
                         // return to Idle so dragging RMB alone won't scroll,
                         // and replay a normal Right-Click on WM_RBUTTONUP if
-                        // RMB is released in place (unless braking a coast)
+                        // RMB is released in place
                         HWND hRelCap = nullptr;
                         HWND hDisc = nullptr;
                         bool isDisc = false;
@@ -2989,9 +2969,6 @@ struct InputEngine {
                             if (RuntimeState::state.load(
                                     std::memory_order_relaxed) ==
                                 ScrollTypes::ScrollState::Pending) {
-                                const bool wasCoastBrake =
-                                    RuntimeState::pendingStartedFromCoast;
-                                RuntimeState::pendingStartedFromCoast = false;
                                 RuntimeState::lastScrollEndTime.store(
                                     0, std::memory_order_relaxed);
                                 RuntimeState::ctrlHeldFromDrag.store(
@@ -3016,8 +2993,7 @@ struct InputEngine {
                                     DetachCaptureLocked(currentTid, true,
                                                         hRelCap, hDisc, isDisc);
                                 } else {
-                                    RuntimeState::replayTapOnRButtonUp =
-                                        !wasCoastBrake;
+                                    RuntimeState::replayTapOnRButtonUp = true;
                                     hDisc = RuntimeState::scrollTargetHwnd;
                                     isDisc =
                                         RuntimeState::scrollTargetIsDiscrete;
@@ -3038,7 +3014,6 @@ struct InputEngine {
         const bool isCtrlDown = (pMsg->wParam & MK_CONTROL) != 0;
         const bool triggerActivated =
             (cfg.trigger_mode == 1) ? !isCtrlDown : isCtrlDown;
-        bool startedFromCoast = false;
 
         // Handle clicks during Cruising, Coasting, or remote Ctrl-cruising
         if (upToSwallow != 0) {
@@ -3055,8 +3030,6 @@ struct InputEngine {
                         GetTickCount64(), std::memory_order_relaxed);
                     RuntimeState::cruiseGen.fetch_add(
                         1, std::memory_order_acq_rel);
-                    RuntimeState::coastRootHwnd.store(
-                        nullptr, std::memory_order_release);
                     RuntimeState::ctrlHeldFromDrag.store(
                         false, std::memory_order_release);
                     RuntimeState::state.store(ScrollTypes::ScrollState::Idle,
@@ -3082,51 +3055,20 @@ struct InputEngine {
                 PerformPostLockCleanup(hRelCap, hDisc, isDisc);
                 CursorManager::RestoreArrowCursor();
                 return true;
-            }
-
-            if (cur == ScrollTypes::ScrollState::Coasting) {
-                const HWND activeCoastRoot =
-                    RuntimeState::coastRootHwnd.load(std::memory_order_acquire);
-                const bool isOtherWindowInProcess =
-                    (activeCoastRoot && ScrollDispatcher::GetWindowRoot(
-                                            pMsg->hwnd) != activeCoastRoot);
-
-                // Non-client clicks (Close X, Title Bar, Scrollbar) cancel
-                // coasting and pass straight through to Windows
-                if (!IsClientButtonDown(m)) {
-                    CancelCoasting(currentTid, true);
-                    return false;
-                }
-
-                // Trigger Right-Click mid-coast cancels the coast and
-                // seamlessly starts a fresh drag (braking without a menu only
-                // when tapped on the coasting window itself)
+            } else if (cur == ScrollTypes::ScrollState::Coasting) {
+                // Trigger Right-Click in client area cancels coasting and
+                // seamlessly starts a new Pending drag/tap session
                 if ((m == WM_RBUTTONDOWN || m == WM_RBUTTONDBLCLK) &&
                     triggerActivated) {
                     CancelCoasting(currentTid, false);
-                    startedFromCoast = !isOtherWindowInProcess;
-                } else if (isOtherWindowInProcess) {
-                    // Clicks on another top-level window in the same process
-                    // stop coasting without swallowing the click
+                } else {
+                    // Any other client or non-client click stops coasting
+                    // immediately and passes straight through to the app
                     CancelCoasting(currentTid, true);
                     return false;
-                } else {
-                    // Client-area brake click: stop immediately and swallow
-                    CancelCoasting(currentTid, true);
-                    if (!RuntimeState::swallowRButtonUp.load(
-                            std::memory_order_acquire) ||
-                        upToSwallow != WM_RBUTTONUP) {
-                        RuntimeState::swallowButtonUp.store(
-                            upToSwallow, std::memory_order_relaxed);
-                    }
-                    return true;
                 }
-            }
-
-            if (RuntimeState::state.load(std::memory_order_acquire) ==
-                    ScrollTypes::ScrollState::Idle &&
-                !startedFromCoast &&
-                SharedCruiseManager::TryCancelRemoteCruiseOnClick()) {
+            } else if (cur == ScrollTypes::ScrollState::Idle &&
+                       SharedCruiseManager::TryCancelRemoteCruiseOnClick()) {
                 RuntimeState::swallowButtonUp.store(upToSwallow,
                                                     std::memory_order_relaxed);
                 return true;
@@ -3159,7 +3101,6 @@ struct InputEngine {
                 RuntimeState::lastPt = startPt;
                 RuntimeState::scrollTargetHwnd = resolvedTarget;
                 RuntimeState::scrollTargetIsDiscrete = isDiscrete;
-                RuntimeState::pendingStartedFromCoast = startedFromCoast;
                 RuntimeState::replayTapOnRButtonUp = false;
                 RuntimeState::accumY = 0.0;
                 RuntimeState::accumX = 0.0;
@@ -3292,7 +3233,6 @@ struct InputEngine {
                         }
                         RuntimeState::captureHwnd = nullptr;
                         RuntimeState::captureThreadId = 0;
-                        RuntimeState::pendingStartedFromCoast = false;
                         RuntimeState::state.store(
                             ScrollTypes::ScrollState::Idle,
                             std::memory_order_release);
@@ -3309,7 +3249,6 @@ struct InputEngine {
                             RuntimeState::lastScrollEndTime.store(
                                 GetTickCount64(), std::memory_order_relaxed);
                         }
-                        RuntimeState::pendingStartedFromCoast = false;
                         RuntimeState::state.store(
                             ScrollTypes::ScrollState::Idle,
                             std::memory_order_release);
@@ -3340,7 +3279,6 @@ struct InputEngine {
                         if (cur == ScrollTypes::ScrollState::Pending &&
                             deadzoneExceeded) {
                             cur = ScrollTypes::ScrollState::Scrolling;
-                            RuntimeState::pendingStartedFromCoast = false;
                             RuntimeState::state.store(
                                 cur, std::memory_order_release);
                             RuntimeState::lastPt = curPt;
@@ -3642,24 +3580,18 @@ struct InputEngine {
             HWND hRelCap = nullptr;
             HWND hDisc = nullptr;
             bool isDisc = false;
-            bool wasPendingFromCoast = false;
             bool wasCancelledPendingTap = false;
             POINT savedAnchor = {0, 0};
             {
                 ScopedCriticalSection lock(&RuntimeState::stateCs);
-                wasPendingFromCoast = RuntimeState::pendingStartedFromCoast;
                 wasCancelledPendingTap = RuntimeState::replayTapOnRButtonUp;
                 savedAnchor = RuntimeState::anchorPt;
-                RuntimeState::pendingStartedFromCoast = false;
                 RuntimeState::replayTapOnRButtonUp = false;
 
                 if (!keepTargetForTransition) {
                     if (cur == ScrollTypes::ScrollState::Pending) {
                         RuntimeState::lastScrollEndTime.store(
-                            (wasPendingFromCoast && cfg.trigger_mode == 0)
-                                ? GetTickCount64()
-                                : 0,
-                            std::memory_order_relaxed);
+                            0, std::memory_order_relaxed);
                     } else {
                         if (cur == ScrollTypes::ScrollState::Scrolling ||
                             cur == ScrollTypes::ScrollState::Cruising) {
@@ -3712,10 +3644,9 @@ struct InputEngine {
                 }
             } else {
                 CursorManager::RestoreArrowCursor();
-                // Tapping Right-Click in place mid-coast acts as a brake and
-                // swallows the tap instead of opening a context menu
-                if (cur == ScrollTypes::ScrollState::Pending &&
-                    !wasPendingFromCoast) {
+                // Replay a normal Right-Click tap when released within the
+                // deadzone
+                if (cur == ScrollTypes::ScrollState::Pending) {
                     ReplayRightClickTap();
                 } else if (wasCancelledPendingTap) {
                     bool withinDeadzone = true;
@@ -3866,7 +3797,6 @@ struct ModLifecycle {
     // removed
     static void StopWorkerThread() {
         RuntimeState::cruiseGen.fetch_add(1, std::memory_order_acq_rel);
-        RuntimeState::coastRootHwnd.store(nullptr, std::memory_order_release);
         RuntimeState::ctrlHeldFromDrag.store(false, std::memory_order_release);
         RuntimeState::state.store(ScrollTypes::ScrollState::Idle,
                                   std::memory_order_release);
@@ -3894,7 +3824,6 @@ struct ModLifecycle {
             discIsDiscrete = RuntimeState::scrollTargetIsDiscrete;
             RuntimeState::scrollTargetHwnd = nullptr;
             RuntimeState::scrollTargetIsDiscrete = false;
-            RuntimeState::pendingStartedFromCoast = false;
             RuntimeState::replayTapOnRButtonUp = false;
         }
 
