@@ -1,14 +1,14 @@
 // ==WindhawkMod==
 // @id              dynamic-explorer-command-bar
 // @name            Dynamic Explorer Command Bar
-// @description     Add custom buttons and menus to the Windows 11 File Explorer command bar with dynamic file-type filtering, tokens, and secondary bar docking
-// @version         1.1.0
+// @description     Add custom buttons, dropdown menus, and standalone native shell extension menus (WinRAR, 7-Zip, etc.) to the Windows 11 File Explorer command bar
+// @version         1.2.0
 // @author          ArvindSaini978
 // @github          https://github.com/ArvindSaini978
 // @homepage        https://github.com/ArvindSaini978/my-windhawk-mods
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -ladvapi32 -lgdi32 -lole32 -loleaut32 -lruntimeobject -lshell32 -lshlwapi -luuid
+// @compilerOptions -ladvapi32 -lgdi32 -lole32 -loleaut32 -lruntimeobject -lshell32 -lshlwapi -luser32 -luuid
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -18,7 +18,7 @@
 /*
 # Dynamic Explorer Command Bar
 
-Customize, automate, and extend the **Windows 11 File Explorer command bar** with your own buttons, dropdown menus, smart argument tokens, and dynamic extension-based visibility rules.
+Customize, automate, and extend the **Windows 11 File Explorer command bar** with custom buttons, nested dropdown menus, standalone native shell extension menus (WinRAR, 7-Zip, TeraCopy, NanaZip, etc.), smart argument tokens, and dynamic extension-based visibility rules.
 
 ![Dynamic Command Bar Demo](https://raw.githubusercontent.com/ArvindSaini978/my-windhawk-mods/refs/heads/master/assets/decb_preview.gif)
 
@@ -28,151 +28,72 @@ Designed for Windows 11 with the WinAppSDK (WinUI 3) File Explorer.
 
 ## Key Features
 
-* **Custom Buttons & Dropdown Menus** — Add single-click toolbar buttons or nested dropdown menus (supporting up to 8 levels of hierarchy via parent referencing) running commands, scripts, or internal shell actions.
-* **Flexible Ordering & Sorting** — Order buttons and menu items using priority numbers (`order`). Supports integers, arbitrary decimals (`1.2`, `1.25`) to easily insert items in-between without renumbering, and negative numbers (`-1`) to place items at the very beginning.
-* **Context-Aware Dynamic Visibility** — Automatically show or hide individual buttons depending on the file extensions or item types highlighted in Explorer, including single (`single`) or multi-item (`multiple`) selection filters.
-* **Dynamic UI Labels & Clamping** — Embed live tokens (`%base%`, `%name%`, `%c%`, `%ext%`, `%d_name%`) directly in button and dropdown labels that update in real time. Labels truncate cleanly with an ellipsis (`...`) past 24 characters on toolbar buttons and 48 characters in menus, with the complete label preserved in the hover tooltip.
-* **Flexible Inactive State** — Choose between completely hiding (`Collapsed`) or graying out (`Disabled`) buttons when selection conditions are not met.
-* **Advanced Command Tokens** — Pass active folder paths, file names, counts, extensions, parent directories, or selected file lists straight into your apps.
-* **Batch Spawning (`%sel_each%`)** — Automatically launch an application instance for each highlighted item with built-in safety throttling.
-* **Secondary Command Bar Placement** — Dock custom actions on the right side of the command bar (next to the Details/Preview pane toggles) for a clean dual-toolbar layout.
-* **Theme-Aware & Executable Icons** — Support fluent Segoe glyphs (browse codes on [Segoe Fluent Icons](https://learn.microsoft.com/en-us/windows/apps/design/iconography/segoe-fluent-icons-font)), short application names runnable via Run or Terminal (`cmd.exe`, `notepad.exe`, `winrar.exe`), local file paths (`.exe` / `.dll` / `.ico`), Store apps (`shell:AppsFolder\...`), and dual Light/Dark icons via `LightPath | DarkPath` syntax.
-* **Hide Built-in Explorer Buttons** — Declutter your toolbar by selectively hiding native Windows 11 commands (Cut, Copy, Paste, Share, Sort, View, 'See more'), contextual tools (Rotate, Extract all), the Details pane toggle, and Recycle Bin actions (Restore selected, Restore all, Empty Recycle Bin).
-* **Rename Native Buttons** — Save horizontal space by customizing the text labels of default system actions (e.g., shorten "Empty Recycle Bin" to "Empty bin", "Details pane" to "Info", or "Rotate right" to "Right").
+* **Standalone Shell Extension Hosting (`shell:clsid:{GUID}`)** — Embed any classic (`IContextMenu`) or modern Windows 11 (`IExplorerCommand`) shell extension directly as a native WinUI 3 toolbar dropdown menu (e.g. WinRAR `{B41DB860-64E4-11D2-9906-E49FADC173CA}`), complete with dynamic multi-file options, icons, and hover-to-open.
+* **Custom Buttons & Dynamic Dropdown Menus** — Add single-click toolbar buttons or nested dropdown menus (up to 8 levels deep) with per-sub-item `matchExtensions` filtering, live tokens, and automatic separator deduplication.
+* **Silent / Zero-Flash Command Execution (`silent:` / `hidden:`)** — Prefix any console executable or batch script with `silent:` or `hidden:` (e.g. `silent:pwsh.exe`, `silent:cmd.exe`) to launch it via `CreateProcessW` with `CREATE_NO_WINDOW` and zero terminal window flash.
+* **Sequential & Parallel Batch Spawning** — Launch an application instance per highlighted item in parallel (`%sel_each%`) or sequentially one-after-another (`%sel_each_seq%`) with unload-safe process waiting.
+* **Flexible Ordering & Sorting** — Order buttons and menu items using priority numbers (`order`), supporting integers, decimals (`1.2`, `1.25`), and negative numbers (`-1`).
+* **Context-Aware Dynamic Visibility** — Show or hide individual toolbar buttons and submenu items based on highlighted extensions, item types, or selection counts (`single`, `multiple`, `only`, `-exclude`).
+* **Dynamic UI Labels & Clamping** — Embed live tokens (`%base%`, `%name%`, `%c%`, `%ext%`, `%d_name%`, `%item_dir%`) directly in toolbar and menu labels with real-time updates (including in-place F2 renames).
+* **Secondary Command Bar Placement** — Dock custom actions on the right side of the command bar next to the Details/Preview pane toggles.
+* **Theme-Aware & Executable Icons** — Supports Segoe Fluent glyphs, executable names (`cmd.exe`, `winrar.exe`), `.exe`/`.dll`/`.ico`/`.png` paths, Store apps (`shell:AppsFolder\...`), and dual Light/Dark icons via `LightPath | DarkPath`.
+* **Hide & Rename Built-in Explorer Buttons** — Declutter the native Windows 11 toolbar and shorten default system labels.
 * **Open on Hover** — Open dropdown menus smoothly on cursor hover.
 
 ---
 
-## Built-in Shell Actions
+## Native Shell Extension Menus (`shell:clsid:`)
 
-Instead of an executable path, you can set **Command** to one of these built-in actions.
+Create a `menu` item and set its **Command** to `shell:clsid:{GUID}` (or `clsid:{GUID}`). When opened, the mod initializes only that COM handler with Explorer's current selection (or active folder background if nothing is selected) and renders its commands natively inside a WinUI `MenuFlyout`.
 
-> **Tip:** Both `internal:` and `int:` prefixes are supported. 
-> All command names are completely **case-insensitive** (e.g., `internal:openWith`, `internal:openwith`, `internal:OpeNWitH`, and `INT:OPENWITH` all work identically).
+* **WinRAR (64-bit):** `shell:clsid:{B41DB860-64E4-11D2-9906-E49FADC173CA}`
+* **7-Zip (64-bit):** `shell:clsid:{23170F69-40C1-278A-1000-000100020000}`
+* Single-root cascading menus (like WinRAR's top-level `"WinRAR >"` submenu) are automatically unwrapped for one-click access.
+* Static child items assigned to the same `Parent Menu ID` can still be combined underneath the shell extension's native items.
 
-* `internal:OpenWith` — Opens Windows native Open With dialog for the active item.
+---
+
+## Built-in Shell Actions & Command Prefixes
+
+* `internal:OpenWith` *(or `int:OpenWith`)* — Opens Windows native Open With dialog for the active item.
 * `internal:FolderOptions` — Opens Classic Folder Options dialog.
 * `internal:TogglePreview` — Toggles the File Explorer Preview pane.
 * `internal:ToggleDetails` — Toggles the File Explorer Details pane.
+* `silent:<command>` *(or `hidden:<command>`)* — Suppresses console windows when launching CLI tools or scripts (e.g. `silent:pwsh.exe`, `silent:C:\scripts\run.bat`).
 
 ---
 
 ## Command Parameters & Dynamic Tokens
 
-The mod supports rich parameter expansions that dynamically resolve the state of the active File Explorer tab:
-
-> **Tip:** Tokens work with or without a closing `%` (e.g., `%base%` or `%base`). When passing standard Windows shell environment variables (such as `%cd%` or `%date%`) in commands, use `%%` to escape literal percent signs (e.g., `%%cd%%`), or use the full bracketed token forms (e.g., `%count%` instead of `%c`) to avoid collisions.
+All named tokens require both `%` delimiters (e.g., `%path%`, `%d%`, `%p%`) so standard Windows environment variables (`%date%`, `%cd%`, `%temp%`) are never corrupted. Classic `%1` is also accepted as a shorthand for `%1%`. Use `%%` for a literal `%`.
 
 | Token | Description | Example Output |
 | :--- | :--- | :--- |
-| `%base%` / `%basename%` | Selected item base names without extension | `Archive` |
-| `%file_name%` | First item base name (for extract/output folders) | `Archive` |
+| `%sel_each%` | Launches a process per selected item in parallel (capped at 20) | `"C:\Item.rar"` |
+| `%sel_each_seq%` | Launches a process per selected item sequentially, waiting for each to finish | `"C:\Item.rar"` |
+| `%base%` / `%basename%` | Selected base name(s) without extension (or current item's base name inside `%sel_each%`/`%sel_each_seq%`) | `Archive` |
+| `%file_name%` | Always the **first** selected item's base name (preserved inside batch loops for shared output folders) | `Archive1` |
+| `%item_dir%` | Parent folder of the current loop item (or first selected item; falls back to active folder) | `C:\Downloads` |
 | `%path%` / `%dir%` / `%d%` | Full physical path of the currently active folder | `C:\Projects\App` |
 | `%sel%` / `%f%` | All selected items as space-separated quoted paths | `"C:\a.txt" "C:\b.png"` |
 | `%1%` / `%1` | Full path of the first selected item | `"C:\Projects\App\Notes.txt"` |
-| `%sel_each%` | Executes a distinct process instance per selected item (capped at 20) | `"C:\Item.txt"` |
 | `%files%` | Space-separated quoted paths of selected regular files only | `"C:\doc.txt"` |
 | `%folders%` | Space-separated quoted paths of selected directories only | `"C:\FolderA"` |
 | `%name%` / `%n%` | Selected file names only (without directory path) | `"Notes.txt"` |
-| `%ext%` | File extension of the first selected item | `.png` |
+| `%ext%` | File extension of the active/first selected item | `.rar` |
 | `%count%` / `%c%` | Total number of selected items | `3` |
 | `%d_smart%` | Selected directory if one is chosen, otherwise falls back to active folder | `C:\Projects\App\Sub` |
 | `%d_name%` | Display name of the active folder or virtual location | `App` or `This PC` |
 | `%parent%` / `%p%` | Parent folder path of the active tab | `C:\Projects` |
 | `%%` | Literal percent sign escape | `%` |
 
-Wrap placeholders in double quotes when necessary (e.g., `-d "%path%"` or `code.exe "%sel%"`).
-
-> * **Virtual Shell Locations:** Locations such as *This PC*, *Recycle Bin*, and *Control Panel* do not possess a physical filesystem path. For safety, folder path argument tokens (`%path%`, `%dir%`, `%d%`, `%d_smart%`, `%p%`) resolve to an empty string in these views to prevent destructive scripts from unintentionally targeting user directories. The working directory (`%USERPROFILE%`) is still used in the background so applications launch cleanly. Use `%d_name%` to retrieve the native shell title (e.g. `This PC` or `Recycle Bin`).
-> * **UI Labels:** To prevent toolbar buttons from overflowing, multi-item tokens like `%base%`, `%name%`, and `%1%` automatically evaluate to the **first highlighted item's name** rather than full multi-line absolute paths.
-
 ---
 
 ## Dynamic File Extension Filtering
 
-The **File extension filter** (`matchExtensions`) field lets you display toolbar actions contextually:
-
-> **How Evaluation Works:** 
-> * Multiple comma-separated tokens evaluate using **`OR`** logic (matches if *any* rule succeeds).
-> * Use **`+`** within a rule for **`AND`** logic (e.g. `files + single`).
-> * Negative tokens prefixed with **`-`** or **`~`** (e.g. `-zip`, `-exe`, `-folder`) act as an **absolute veto** — if any highlighted item matches an exclusion rule, the button is immediately hidden.
-> * **`hide` Override:** Adding `hide` (or `hidden`) anywhere in the filter permanently disables and hides the button under all conditions. This is ideal if you want to temporarily shelve a button or menu without having to delete its configuration from settings.
-
-### Available Filter Keywords
-
-* **`hide` / `hidden`** — Absolute override. Keeps the button permanently hidden until removed.
-* **Leave blank or `*`** — Always show the button regardless of selection.
-* **`none` / `empty` / `nothing` / `unselected`** — Show **only** when nothing is selected (0 items highlighted). Hides as soon as any item is clicked.
-* **`selected` / `any`** — Show whenever at least one item of any kind is highlighted.
-* **`files` / `file`** — Show if regular files are selected (regardless of count).
-* **`folders` / `folder` / `dir`** — Show if folders/directories are selected (regardless of count).
-* **`mixed` / `mixed_selection`** — Show exclusively when both regular files and folders are highlighted at the same time.
-* **`single`** — Show only when exactly 1 item (file or folder) is selected.
-* **`multiple` / `multi`** — Show only when 2 or more items are selected.
-* **`single_file`** *(or `single_files`)* — Show exclusively when exactly 1 regular file is selected.
-* **`multi_file`** *(or `multi_files`)* — Show exclusively when 2 or more regular files are selected.
-* **`single_folder`** *(or `single_folders`)* — Show exclusively when exactly 1 folder is selected.
-* **`multi_folder`** *(or `multi_folders`)* — Show exclusively when 2 or more folders are selected.
-* **`only <ext>`** *(e.g. `only txt`, `only:cpp`, `only txt, only cpp`, `only(txt, cpp)`)* — Strict whitelist. Shows exclusively when **every single highlighted item** matches one of the specified extensions (vetoes mixed selections and folders).
-* **`txt, js, cpp`** — Standard extension filter (shows if *any* selected file matches).
-
-### Combining Rules (`OR`, `AND`, and Exclusions)
-
-* **`folders, multi_file`** — Shows when any folder is selected **OR** 2+ files are selected (ideal for batch actions or directory tools).
-* **`files, mixed`** — Shows when regular files are selected **OR** when a mixed bundle of files and folders is selected (hiding only when purely folders or nothing is chosen).
-* **`none, folders`** — Shows in empty directory backgrounds **OR** when folders are selected.
-* **`single_file, single_folder`** — Shows for any single item, but automatically hides on multi-selection.
-* **`files + single`** — Same as `single_file` (uses `+` for strict intersection).
-* **`folders, multi_file, -zip`** — Matches folders or multiple files, but immediately hides if any item in the selection is a `.zip` file.
-* **`files, hide`** — Kept permanently hidden because `hide` takes absolute precedence over all other tokens.
-* **`only txt, only md`** — Shows when only `.txt` and/or `.md` files are highlighted (hides immediately if a `.png` or folder is included).
-
----
-
-## Button Ordering & Positioning (`order`)
-
-Instead of cutting and pasting configuration code to reorder items:
-* Set **Display Order / Priority** (`order`) to any number (e.g. `1`, `2`, `3`). Lower numbers appear first.
-* Use decimals (e.g. `1.5`) to insert an item between `1` and `2` without having to renumber subsequent buttons.
-* Use negative numbers (e.g. `-1`) to position an item before unnumbered buttons.
-* Inside dropdown menus, `order` sorts items strictly within that specific menu container.
-
----
-
-## Creating Dropdown Menus & Hierarchies
-
-To place buttons inside a dropdown menu:
-1. Create a menu container item with **Item Type** set to `menu`, and assign it a unique **Item ID** (e.g. `tools_menu`).
-2. For any button or submenu you want nested inside it, set its **Parent Menu ID** to that menu's ID (`tools_menu`).
-3. Leave **Parent Menu ID** blank for items that should appear directly on the top toolbar.
-
----
-
-## Decluttering & Customizing Native Explorer Buttons
-
-You can manage native Windows 11 toolbar buttons directly from the Windhawk Settings tab:
-
-### 1. Hiding Built-in Buttons (`hideDefaultButtons`)
-Toggle any built-in action to hide it completely from File Explorer:
-* **Core Actions:** `New`, `Cut`, `Copy`, `Paste`, `Rename`, `Share`, `Delete`, `Sort`, `View`, and `See more` (`...` menu).
-* **Separators:** Selectively remove the vertical separator line after `New`, after `Delete`, or after `View`.
-* **Contextual Tools:** `Set as background`, `Rotate left`, `Rotate right`, and `Extract all`.
-* **Panes:** `Details pane toggle`.
-* **Recycle Bin:** `Restore selected items`, `Restore all items`, and `Empty Recycle Bin`.
-
-### 2. Renaming Native Labels (`systemButtonLabels`)
-Default Windows command bar buttons with text labels can be overridden to save horizontal toolbar space:
-* Set a custom short string (e.g., `"Left"` for Rotate Left, `"Empty bin"` for Empty Recycle Bin, or `"Info"` for Details pane).
-* Leave the setting blank (`""`) to keep the default localized Windows text.
-
----
-
-## Comparison with Existing Mods
-
-* **vs. `explorer-command-bar` (DanRotaru)**: 
-  The original mod provides static command buttons and hides built-in buttons. **Dynamic Explorer Command Bar** extends this with real-time selection-based extension filtering, live UI label tokens, custom native button labels, per-item execution (`%sel_each%`), secondary toolbar placement, dual Light/Dark icons, and an expanded token engine (`%files%`, `%folders%`, `%n%`, `%ext%`, `%c%`, `%d_name%`, `%p%`).
-* **vs. `explorer-custom-shortcuts` (ArvindSaini978)**:
-  While *Explorer Custom Shortcuts* provides background keyboard hotkeys, this mod brings dynamic parameter evaluation directly to the visual WinUI command bar.
+Applies to **both top-level toolbar items and dropdown submenu items**:
+* Comma-separated rules evaluate with **`OR`** logic; **`+`** evaluates with **`AND`** logic; **`-`** or **`~`** acts as an exclusion veto (global or branch-local inside `+`); **`hide`** permanently hides the item.
+* Supported keywords: `*`, `none`, `selected`/`any`, `files`, `folders`, `mixed`, `single`, `multiple`, `single_file`, `multi_file`, `single_folder`, `multi_folder`, `only(ext1, ext2)`, and raw extensions (`rar, zip, 7z`).
 
 ---
 
@@ -206,24 +127,22 @@ Default Windows command bar buttons with text labels can be overridden to save h
     - command: internal:FolderOptions
       $name: Command
       $description: >-
-        The executable to run, or an internal command using 'internal:' or 'int:' prefix (case-insensitive, e.g. internal:openWith, internal:openwith, internal:OpeNWitH, and INT:OPENWITH).
-        See Details Tab for full list of internal commands. 
+        Executable path (prefix with 'silent:' or 'hidden:' to suppress console windows, e.g. 'silent:pwsh.exe'), internal command ('internal:' or 'int:'), or native shell extension handler for menu items ('shell:clsid:{GUID}', e.g. WinRAR 'shell:clsid:{B41DB860-64E4-11D2-9906-E49FADC173CA}').
     - parameters: ""
       $name: Parameters
       $description: >-
-        Command line arguments. Common tokens: %path% / %dir% / %d% (folder), %sel% (selected items), %sel_each% (batch launch), %files%, %folders%, %name%, %base%, %d_name%, %parent%, etc. Use %% for literal %. 
-        All work with or without trailing %. See Details Tab for full list. 
+        Command line arguments. All named tokens require closing %: %path%, %dir%, %d%, %sel%, %sel_each%, %sel_each_seq%, %file_name%, %base%, %item_dir%, %files%, %folders%, %name%, %d_name%, %parent%, %p%, %1% (or %1), and %% for literal %.
     - matchExtensions: ""
       $name: "File extension filter"
       $description: >-
+        Works on both toolbar buttons and dropdown submenu items.
         Comma-separated rules evaluate using OR logic. Use '+' for AND (e.g. files + single). Prefix with '-' to exclude (e.g. -exe, -zip).
-        Supports extensions (txt, png), categories (files, folders), counts (single, multi, single_file), 'none' (unselected), or 'hide'. 
+        Supports extensions (rar, zip, 7z), categories (files, folders), counts (single, multi, single_file), 'none', 'only(ext)', or 'hide'.
         Leave blank or '*' to always show.
-        See Details Tab for full list
     - iconGlyph: E713
       $name: Icon glyph or icon path
       $description: >-
-        Fluent icon glyph (e.g. E713), file path (.ico/.dll/.exe), app executable name (cmd.exe, notepad.exe), or empty for executable icon. 
+        Fluent icon glyph (e.g. E713), file path (.ico/.dll/.exe/.png), app executable name (cmd.exe, winrar.exe), or empty for executable icon.
         Separate with | for theme-aware icons (Light | Dark, or | Dark).
     - hideIcon: false
       $name: Hide icon
@@ -234,13 +153,13 @@ Default Windows command bar buttons with text labels can be overridden to save h
     - labelText: ""
       $name: Custom Label Text
       $description: >-
-        Text displayed next to the icon. Supports live tokens: %base% / %basename% / %file_name%, %name% / %n% / %1%, %ext%, %count% / %c%, %d_name%, %dir% / %path% / %d%. Use %% for literal %. All work with or without trailing %. If empty, Item ID is used.
+        Text displayed next to the icon. Supports live tokens (with closing %): %base%, %basename%, %file_name%, %name%, %n%, %1%, %ext%, %count%, %c%, %d_name%, %item_dir%, %dir%, %path%, %d%. Use %% for literal %. If empty, Item ID is used.
     - separatorBefore: false
-      $name: Vertical separator before
-      $description: Show a vertical separator line before this button.
+      $name: Separator before
+      $description: Show a separator line before this button or menu item.
     - separatorAfter: false
-      $name: Vertical separator after
-      $description: Show a vertical separator line after this button.
+      $name: Separator after
+      $description: Show a separator line after this button or menu item.
   - - type: button
     - id: "open_with"
     - parent: ""
@@ -254,18 +173,18 @@ Default Windows command bar buttons with text labels can be overridden to save h
     - labelText: "Open With"
     - separatorBefore: false
     - separatorAfter: false
-  - - type: button
-    - id: "open_notepad"
+  - - type: menu
+    - id: "winrar_menu"
     - parent: ""
     - order: ""
-    - command: notepad.exe
-    - parameters: "%sel_each%"
-    - matchExtensions: ""
-    - iconGlyph: "notepad.exe"
+    - command: "shell:clsid:{B41DB860-64E4-11D2-9906-E49FADC173CA}"
+    - parameters: ""
+    - matchExtensions: "selected"
+    - iconGlyph: "winrar.exe"
     - hideIcon: false
-    - showLabel: false
-    - labelText: "Notepad"
-    - separatorBefore: true
+    - showLabel: true
+    - labelText: "WinRAR"
+    - separatorBefore: false
     - separatorAfter: false
   - - type: button
     - id: "open_terminal"
@@ -278,7 +197,7 @@ Default Windows command bar buttons with text labels can be overridden to save h
     - hideIcon: false
     - showLabel: false
     - labelText: "Open Terminal Here"
-    - separatorBefore: false
+    - separatorBefore: true
     - separatorAfter: false
   - - type: menu
     - id: "custom_menu"
@@ -320,7 +239,7 @@ Default Windows command bar buttons with text labels can be overridden to save h
     - separatorBefore: false
     - separatorAfter: false
   $name: Toolbar items
-  $description: Custom buttons and dropdown menus added to the command bar.
+  $description: Custom buttons, dropdown menus, and native shell extension menus added to the command bar.
 - placeOnSecondaryBar: true
   $name: Place buttons on the right side
   $description: >-
@@ -328,7 +247,7 @@ Default Windows command bar buttons with text labels can be overridden to save h
     and Preview pane toggles) instead of the main left toolbar.
 - disabledInsteadOfHidden: false
   $name: Disable buttons instead of hiding them
-  $description: Gray out inactive buttons instead of removing them from the toolbar.
+  $description: Gray out inactive buttons and submenu items instead of removing them.
 - hideDefaultButtons:
   - new: false
     $name: New
@@ -430,13 +349,14 @@ Default Windows command bar buttons with text labels can be overridden to save h
 
 #include <Unknwn.h>
 #include <exdisp.h>
+#include <objbase.h>
 #include <servprov.h>
 #include <shellapi.h>
 #include <shlobj.h>
 #include <shlwapi.h>
 #include <shobjidl.h>
 
-// Undefine Windows SDK macro colliding with WinRT XAML animation methods
+// Undefine Windows SDK macro that collides with WinRT XAML animation methods
 #undef GetCurrentTime
 
 #include <winrt/Microsoft.UI.Content.h>
@@ -457,6 +377,7 @@ Default Windows command bar buttons with text labels can be overridden to save h
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -487,12 +408,10 @@ Default Windows command bar buttons with text labels can be overridden to save h
 static std::atomic<bool> g_unloading{false};
 // Atomic counter tracking queued DispatcherQueue tasks not yet executed
 static std::atomic<int> g_pendingDispatches{0};
-// Atomic counter tracking active UI thread callbacks currently executing mod
-// code
+// Atomic counter tracking active UI thread callbacks executing mod code
 static std::atomic<int> g_uiCallsInProgress{0};
 
-// RAII guard incrementing pending dispatches until the queued lambda is
-// destroyed
+// RAII guard incrementing pending dispatches until the queued lambda completes
 struct PendingDispatchScope {
     PendingDispatchScope() { g_pendingDispatches++; }
     ~PendingDispatchScope() { g_pendingDispatches--; }
@@ -500,8 +419,7 @@ struct PendingDispatchScope {
     PendingDispatchScope& operator=(const PendingDispatchScope&) = delete;
 };
 
-// RAII guard tracking in-flight UI callbacks so Wh_ModUninit waits safely
-// before DLL unload
+// RAII guard tracking in-flight UI callbacks so Wh_ModUninit drains safely
 struct UiCallScope {
     UiCallScope() { g_uiCallsInProgress++; }
     ~UiCallScope() { g_uiCallsInProgress--; }
@@ -509,8 +427,7 @@ struct UiCallScope {
     UiCallScope& operator=(const UiCallScope&) = delete;
 };
 
-// RAII wrapper managing COM STA initialization and cleanup on background worker
-// threads
+// RAII wrapper managing COM apartment initialization and cleanup on workers
 class ComApartmentScope {
    public:
     explicit ComApartmentScope(DWORD coInit)
@@ -527,11 +444,43 @@ class ComApartmentScope {
     HRESULT m_hr;
 };
 
+// RAII wrapper guaranteeing CoTaskMemFree on shell PIDLs
+struct UniquePidl {
+    LPITEMIDLIST ptr = nullptr;
+    UniquePidl() = default;
+    explicit UniquePidl(LPITEMIDLIST p) : ptr(p) {}
+    ~UniquePidl() { reset(); }
+    UniquePidl(const UniquePidl&) = delete;
+    UniquePidl& operator=(const UniquePidl&) = delete;
+    UniquePidl(UniquePidl&& other) noexcept : ptr(other.ptr) {
+        other.ptr = nullptr;
+    }
+    UniquePidl& operator=(UniquePidl&& other) noexcept {
+        if (this != &other) {
+            reset();
+            ptr = other.ptr;
+            other.ptr = nullptr;
+        }
+        return *this;
+    }
+    void reset(LPITEMIDLIST p = nullptr) {
+        if (ptr) {
+            CoTaskMemFree(ptr);
+        }
+        ptr = p;
+    }
+    LPITEMIDLIST* put() {
+        reset();
+        return &ptr;
+    }
+    explicit operator bool() const { return ptr != nullptr; }
+};
+
 // ============================================================================
 // Constants & Configuration Data Models
 // ============================================================================
 
-// ShellWindows COM class identifier used to enumerate active File Explorer tabs
+// ShellWindows COM CLSID used to enumerate active File Explorer windows/tabs
 static constexpr CLSID kCLSID_ShellWindows = {
     0x9ba05972,
     0xf6a8,
@@ -539,7 +488,6 @@ static constexpr CLSID kCLSID_ShellWindows = {
     {0xa4, 0x42, 0x00, 0xa0, 0xc9, 0x0a, 0x8f, 0x39}};
 
 // Top-level ShellBrowser service GUID used to query active IShellBrowser
-// instances
 static constexpr GUID kSID_STopLevelBrowser = {
     0x4c96be40,
     0x915c,
@@ -577,8 +525,7 @@ static constexpr DefaultButtonDef kDefaultButtons[] = {
      L"EmptyRecycleBin"},  // 16
 };
 
-// Constants indexing specific built-in toolbar buttons and operational safety
-// limits
+// Operational limits and indices for built-in buttons and hosted shell menus
 static constexpr int kDefaultButtonCount = ARRAYSIZE(kDefaultButtons);
 static constexpr int kNewButtonIndex = 0;
 static constexpr int kDeleteButtonIndex = 6;
@@ -588,6 +535,9 @@ static constexpr size_t kMaxToolbarLabelLength = 24;
 static constexpr size_t kMaxMenuItemLabelLength = 48;
 static constexpr size_t kMaxBatchSpawn = 20;
 static constexpr size_t kMaxMenuHierarchyDepth = 8;
+static constexpr size_t kMaxShellMenuItems = 128;
+static constexpr UINT kShellMenuCmdFirst = 1;
+static constexpr UINT kShellMenuCmdLast = 0x7FFF;
 
 // Unique XAML element name prefix tagging all controls injected by this mod
 static const std::wstring kButtonNamePrefix =
@@ -609,6 +559,9 @@ struct ActionItem {
     bool isMenu = false;
     bool separatorBefore = false;
     bool separatorAfter = false;
+    // Runtime-only flag set when filtering dropdown items with
+    // disabledInsteadOfHidden
+    bool isEnabled = true;
     std::vector<ActionItem> subItems;
 
     // Return custom labelText when configured or fall back to the item ID
@@ -617,8 +570,7 @@ struct ActionItem {
     }
 };
 
-// Thread-safe global configuration store holding all parsed Windhawk user
-// settings
+// Thread-safe global configuration store holding all parsed Windhawk settings
 struct ModSettings {
     std::mutex mutex;
     bool placeOnSecondaryBar = true;
@@ -638,8 +590,8 @@ static ModSettings g_settings;
 // Per-Thread CommandBar State & Event Revoker Tracking
 // ============================================================================
 
-// Per-CommandBar state tracking timers, event tokens, cached shell views, and
-// label positions
+// Per-CommandBar state tracking timers, tokens, cached views, and selection
+// fingerprints
 struct CommandBarEntry {
     winrt::weak_ref<winrt::Microsoft::UI::Xaml::Controls::CommandBar>
         commandBar;
@@ -652,6 +604,9 @@ struct CommandBarEntry {
     winrt::com_ptr<IShellView> cachedShellView{nullptr};
     int lastSelectionCount = -1;
     int lastFocusedItem = -1;
+    // Lightweight in-memory fingerprint detecting F2 renames and selection
+    // swaps
+    std::wstring lastSelectionFingerprint;
     bool hasModifiedDefaultLabelPosition = false;
     winrt::Microsoft::UI::Xaml::Controls::CommandBarDefaultLabelPosition
         originalDefaultLabelPosition{
@@ -659,15 +614,14 @@ struct CommandBarEntry {
                 CommandBarDefaultLabelPosition::Bottom};
 };
 
-// Thread-local storage for active CommandBars, scan status, coalesced updates,
-// and re-entrancy guards
+// Thread-local storage for active CommandBars, coalesced updates, and
+// re-entrancy guards
 static thread_local std::vector<CommandBarEntry> g_entries;
 static thread_local bool g_threadScanned = false;
 static thread_local std::unordered_map<void*, bool> g_pendingUpdates;
 static thread_local int g_modifyingCommandsDepth = 0;
 
-// Type-erased wrapper holding a WinRT auto-revoker tied to a weak XAML object
-// source
+// Type-erased wrapper holding a WinRT auto-revoker tied to a weak XAML source
 struct TrackedRevoker {
     winrt::weak_ref<winrt::Windows::Foundation::IInspectable> source;
     std::function<void()> revoke;
@@ -677,8 +631,8 @@ static constexpr size_t kRevokersPruneMin = 64;
 static thread_local std::vector<TrackedRevoker> g_revokers;
 static thread_local size_t g_revokersPruneAt = kRevokersPruneMin;
 
-// Register a WinRT event auto-revoker for automatic pruning and deterministic
-// thread teardown
+// Register a WinRT event auto-revoker for pruning and deterministic thread
+// teardown
 template <typename T, typename Revoker>
 static void TrackRevoker(T const& source, Revoker&& revoker) {
     if (g_revokers.size() >= g_revokersPruneAt) {
@@ -711,8 +665,8 @@ static void RevokeHandlersForCurrentThread() {
     }
 }
 
-// Stop the 250ms selection polling timer and release cached COM shell pointers
-// for an entry
+// Stop the selection polling timer and clear cached COM shell state for an
+// entry
 static void StopSelectionTimer(CommandBarEntry& entry) {
     if (entry.selectionTimer) {
         try {
@@ -728,6 +682,7 @@ static void StopSelectionTimer(CommandBarEntry& entry) {
     entry.cachedTabWnd = nullptr;
     entry.lastSelectionCount = -1;
     entry.lastFocusedItem = -1;
+    entry.lastSelectionFingerprint.clear();
 }
 
 // Unsubscribe the PrimaryCommands VectorChanged token safely if still
@@ -774,23 +729,21 @@ static std::wstring ExpandEnvVars(std::wstring const& str) {
     return buffer;
 }
 
-// Strip leading/trailing whitespace and outermost matching double quotes from a
-// string
-static std::wstring TrimWhitespaceAndQuotes(std::wstring str) {
-    size_t first = str.find_first_not_of(L" \t");
+// Trim leading and trailing whitespace without altering surrounding quotes
+static std::wstring TrimWhitespace(std::wstring str) {
+    size_t first = str.find_first_not_of(L" \t\r\n");
     if (first == std::wstring::npos) {
         return L"";
     }
-    size_t last = str.find_last_not_of(L" \t");
-    str = str.substr(first, last - first + 1);
+    size_t last = str.find_last_not_of(L" \t\r\n");
+    return str.substr(first, last - first + 1);
+}
+
+// Strip leading/trailing whitespace and outermost matching double quotes
+static std::wstring TrimWhitespaceAndQuotes(std::wstring str) {
+    str = TrimWhitespace(std::move(str));
     if (str.size() >= 2 && str.front() == L'"' && str.back() == L'"') {
-        str = str.substr(1, str.size() - 2);
-        first = str.find_first_not_of(L" \t");
-        if (first == std::wstring::npos) {
-            return L"";
-        }
-        last = str.find_last_not_of(L" \t");
-        str = str.substr(first, last - first + 1);
+        str = TrimWhitespace(str.substr(1, str.size() - 2));
     }
     return str;
 }
@@ -806,21 +759,77 @@ static std::wstring TruncateWithEllipsis(
     return text;
 }
 
-// Extract the file or folder base name without directory components or file
-// extension
-static std::wstring ExtractBaseName(std::wstring_view itemPath) {
+// Extract the base name without MAX_PATH truncation, preserving dotfiles and
+// dotted folders
+static std::wstring ExtractBaseName(std::wstring_view itemPath,
+                                    bool isDirectory = false) {
     if (itemPath.empty()) {
         return L"";
     }
-    std::wstring pathCopy(itemPath);
-    PCWSTR fileName = PathFindFileNameW(pathCopy.c_str());
-    if (!fileName || !*fileName) {
+
+    std::wstring path(itemPath);
+    while (path.size() > 3 && (path.back() == L'\\' || path.back() == L'/')) {
+        path.pop_back();
+    }
+
+    size_t slash = path.find_last_of(L"\\/");
+    std::wstring fileName =
+        (slash == std::wstring::npos) ? path : path.substr(slash + 1);
+    if (fileName.empty() || isDirectory) {
+        return fileName;
+    }
+
+    size_t dot = fileName.rfind(L'.');
+    // Keep dotfiles (e.g. ".gitignore") intact instead of returning an empty
+    // string
+    if (dot != std::wstring::npos && dot > 0) {
+        fileName.resize(dot);
+    }
+    return fileName;
+}
+
+// Extract the parent directory portion of a filesystem path (preserving drive
+// roots)
+static std::wstring ExtractDirectoryPath(std::wstring_view itemPath) {
+    if (itemPath.empty()) {
         return L"";
     }
-    WCHAR buffer[MAX_PATH];
-    wcsncpy_s(buffer, fileName, _TRUNCATE);
-    PathRemoveExtensionW(buffer);
-    return buffer;
+    std::wstring path(itemPath);
+    while (path.size() > 3 && (path.back() == L'\\' || path.back() == L'/')) {
+        path.pop_back();
+    }
+    size_t slash = path.find_last_of(L"\\/");
+    if (slash == std::wstring::npos) {
+        return L"";
+    }
+    std::wstring dir = path.substr(0, slash);
+    if (dir.length() == 2 && dir[1] == L':') {
+        dir += L'\\';
+    }
+    return dir;
+}
+
+// Strip Win32 menu '&' mnemonics (preserving '&&' as '&') and normalize
+// accelerator tabs
+static std::wstring StripMenuMnemonics(std::wstring_view rawText) {
+    std::wstring result;
+    result.reserve(rawText.size());
+    for (size_t i = 0; i < rawText.size(); i++) {
+        WCHAR c = rawText[i];
+        if (c == L'&') {
+            if (i + 1 < rawText.size() && rawText[i + 1] == L'&') {
+                result.push_back(L'&');
+                i++;
+            }
+            continue;
+        }
+        if (c == L'\t') {
+            result += L"  ";
+            continue;
+        }
+        result.push_back(c);
+    }
+    return result;
 }
 
 // Parse a non-negative integer strictly from a string without accepting
@@ -873,21 +882,30 @@ static std::wstring FormatSelectedItemsQuoted(
     return formatted;
 }
 
-// Replace all occurrences of a token in parameters while preventing
-// trailing-backslash quote escapes
+// Replace token occurrences safely with optional word-boundary checks and
+// backslash escaping
 static bool ReplacePlaceholder(std::wstring& parameters,
                                std::wstring_view placeholder,
-                               std::wstring const& value) {
-    size_t pos = parameters.find(placeholder);
-    if (pos == std::wstring::npos) {
+                               std::wstring const& value,
+                               bool requireWordBoundary = false) {
+    if (placeholder.empty()) {
         return true;
     }
 
+    size_t pos = parameters.find(placeholder);
     while (pos != std::wstring::npos) {
+        size_t afterPos = pos + placeholder.size();
+        if (requireWordBoundary && afterPos < parameters.size()) {
+            WCHAR next = parameters[afterPos];
+            if (iswalnum(next) || next == L'_') {
+                pos = parameters.find(placeholder, afterPos);
+                continue;
+            }
+        }
+
         std::wstring replacement = value;
         if (!replacement.empty() && replacement.back() == L'\\' &&
-            pos + placeholder.size() < parameters.size() &&
-            parameters[pos + placeholder.size()] == L'"') {
+            afterPos < parameters.size() && parameters[afterPos] == L'"') {
             replacement += L'\\';
         }
         parameters.replace(pos, placeholder.size(), replacement);
@@ -896,10 +914,39 @@ static bool ReplacePlaceholder(std::wstring& parameters,
     return true;
 }
 
+// Strip an optional case-insensitive `silent:` or `hidden:` launch prefix
+static std::wstring StripSilentPrefix(std::wstring_view rawCmd,
+                                      bool* outSilent = nullptr) {
+    std::wstring trimmed = TrimWhitespaceAndQuotes(std::wstring(rawCmd));
+    std::wstring_view sv(trimmed);
+
+    constexpr std::wstring_view kSilentPrefix = L"silent:";
+    constexpr std::wstring_view kHiddenPrefix = L"hidden:";
+
+    bool isSilent = false;
+    if (sv.size() >= kSilentPrefix.size() &&
+        _wcsnicmp(sv.data(), kSilentPrefix.data(), kSilentPrefix.size()) == 0) {
+        trimmed = TrimWhitespaceAndQuotes(
+            std::wstring(sv.substr(kSilentPrefix.size())));
+        isSilent = true;
+    } else if (sv.size() >= kHiddenPrefix.size() &&
+               _wcsnicmp(sv.data(), kHiddenPrefix.data(),
+                         kHiddenPrefix.size()) == 0) {
+        trimmed = TrimWhitespaceAndQuotes(
+            std::wstring(sv.substr(kHiddenPrefix.size())));
+        isSilent = true;
+    }
+
+    if (outSilent) {
+        *outSilent = isSilent;
+    }
+    return trimmed;
+}
+
 // Resolve short executable names (e.g. wt.exe, winrar.exe) via SearchPathW or
-// Registry App Paths
+// App Paths
 static std::wstring ResolveCommandPath(std::wstring const& command) {
-    std::wstring expanded = ExpandEnvVars(command);
+    std::wstring expanded = ExpandEnvVars(StripSilentPrefix(command));
     if (expanded.find(L'\\') != std::wstring::npos) {
         return expanded;
     }
@@ -934,10 +981,17 @@ static std::wstring ResolveCommandPath(std::wstring const& command) {
     return expanded;
 }
 
-// Case-insensitively match `internal:<action>` or `int:<action>` without heap
-// allocation
+// Case-insensitively match `internal:<action>` or `int:<action>` while ignoring
+// outer whitespace
 static bool IsCommandMatch(std::wstring_view cmd,
                            std::wstring_view actionName) {
+    while (!cmd.empty() && iswspace(cmd.front())) {
+        cmd.remove_prefix(1);
+    }
+    while (!cmd.empty() && iswspace(cmd.back())) {
+        cmd.remove_suffix(1);
+    }
+
     auto matchSuffix = [&](std::wstring_view prefix) -> bool {
         if (cmd.size() != prefix.size() + actionName.size()) {
             return false;
@@ -951,33 +1005,113 @@ static bool IsCommandMatch(std::wstring_view cmd,
     return matchSuffix(L"internal:") || matchSuffix(L"int:");
 }
 
+// Parse a `shell:clsid:{GUID}` or `clsid:{GUID}` command into a valid COM CLSID
+static bool TryExtractShellClsid(std::wstring_view rawCmd, CLSID* outClsid) {
+    std::wstring trimmed = TrimWhitespaceAndQuotes(std::wstring(rawCmd));
+    if (trimmed.empty()) {
+        return false;
+    }
+
+    std::wstring_view sv(trimmed);
+    constexpr std::wstring_view kShellPrefix = L"shell:clsid:";
+    constexpr std::wstring_view kShortPrefix = L"clsid:";
+
+    std::wstring_view guidPart;
+    if (sv.size() > kShellPrefix.size() &&
+        _wcsnicmp(sv.data(), kShellPrefix.data(), kShellPrefix.size()) == 0) {
+        guidPart = sv.substr(kShellPrefix.size());
+    } else if (sv.size() > kShortPrefix.size() &&
+               _wcsnicmp(sv.data(), kShortPrefix.data(), kShortPrefix.size()) ==
+                   0) {
+        guidPart = sv.substr(kShortPrefix.size());
+    } else {
+        return false;
+    }
+
+    std::wstring guidStr = TrimWhitespaceAndQuotes(std::wstring(guidPart));
+    if (guidStr.empty()) {
+        return false;
+    }
+    if (guidStr.front() != L'{') {
+        guidStr.insert(guidStr.begin(), L'{');
+    }
+    if (guidStr.back() != L'}') {
+        guidStr.push_back(L'}');
+    }
+
+    CLSID parsed{};
+    if (FAILED(CLSIDFromString(guidStr.c_str(), &parsed))) {
+        Wh_Log(L"Invalid shell CLSID format: %s", guidStr.c_str());
+        return false;
+    }
+    if (outClsid) {
+        *outClsid = parsed;
+    }
+    return true;
+}
+
+// Check whether a command string targets a built-in `internal:` / `int:` action
+static bool IsInternalCommand(std::wstring_view cmd) {
+    while (!cmd.empty() && iswspace(cmd.front())) {
+        cmd.remove_prefix(1);
+    }
+    constexpr std::wstring_view kInternalPrefix = L"internal:";
+    constexpr std::wstring_view kShortPrefix = L"int:";
+    return (cmd.size() > kInternalPrefix.size() &&
+            _wcsnicmp(cmd.data(), kInternalPrefix.data(),
+                      kInternalPrefix.size()) == 0) ||
+           (cmd.size() > kShortPrefix.size() &&
+            _wcsnicmp(cmd.data(), kShortPrefix.data(), kShortPrefix.size()) ==
+                0);
+}
+
+// Check whether a command string targets a standalone COM shell extension
+// handler
+static bool IsShellClsidCommand(std::wstring_view rawCmd) {
+    return TryExtractShellClsid(rawCmd, nullptr);
+}
+
 // ============================================================================
 // Zero-Stall Shell Inspection & Explorer Window Discovery
 // ============================================================================
 
-// Snapshot of an Explorer tab's active folder, selection paths, and
-// virtual-location status
+// Snapshot of an Explorer tab's active folder, selection paths, and virtual
+// status
 struct ExplorerContext {
     std::wstring folderPath;
     std::wstring selectedPath;
     std::wstring folderDisplayName;
     std::wstring firstItemDisplayName;
     std::vector<std::wstring> allSelectedPaths;
+    std::vector<bool> allSelectedIsDir;
     std::vector<std::wstring> selectedFilesOnly;
     std::vector<std::wstring> selectedFoldersOnly;
     winrt::com_ptr<IShellView> shellView;
     size_t selectionCount = 0;
+    bool firstItemIsDirectory = false;
     bool isFilesystemFolder = false;
     bool hasClassifiedSelection = false;
 };
 
-// Lightweight in-memory summary of selected item counts and extensions for
-// filter evaluation
+// Lightweight in-memory summary of selected item counts and lowercase
+// extensions
 struct SelectionSummary {
     size_t count = 0;
     size_t fileCount = 0;
     size_t folderCount = 0;
     std::vector<std::wstring> extensions;
+};
+
+// Shell selection payload passed to native IContextMenu / IExplorerCommand
+// hosts
+struct ShellSelectionSnapshot {
+    HWND hExplorerWnd = nullptr;
+    UniquePidl folderPidl;
+    winrt::com_ptr<IDataObject> dataObject;
+    winrt::com_ptr<IShellItemArray> shellItems;
+    std::wstring folderPath;
+    bool hasSelection = false;
+    bool isFilesystemFolder = false;
 };
 
 // Verify whether a top-level HWND belongs to a File Explorer CabinetWClass
@@ -988,8 +1122,7 @@ static bool IsExplorerFrame(HWND window) {
            wcscmp(className, L"CabinetWClass") == 0;
 }
 
-// Resolve the hosting CabinetWClass HWND for a WinUI 3 XAML element via
-// ContentIslandEnvironment
+// Resolve the hosting CabinetWClass HWND for a WinUI 3 XAML element
 static HWND GetExplorerWindowForElement(
     winrt::Microsoft::UI::Xaml::FrameworkElement const& element) {
     try {
@@ -1046,8 +1179,7 @@ static HWND FindActiveTabWindow(HWND hExplorerWnd,
     return nullptr;
 }
 
-// Query ShellWindows to find the IShellBrowser matching the active visible
-// Explorer tab
+// Query ShellWindows to find the IShellBrowser matching the active visible tab
 static winrt::com_ptr<IShellBrowser> GetActiveShellBrowser(
     HWND hExplorerWnd,
     HWND hCapturedFocus = nullptr) {
@@ -1121,6 +1253,9 @@ static winrt::com_ptr<IShellBrowser> GetActiveShellBrowser(
 
 // Retrieve the active IShellView for an Explorer window on the UI thread
 static winrt::com_ptr<IShellView> GetActiveShellView(HWND hExplorerWnd) {
+    if (!hExplorerWnd) {
+        return nullptr;
+    }
     if (auto browser = GetActiveShellBrowser(GetAncestor(hExplorerWnd, GA_ROOT),
                                              GetFocus())) {
         winrt::com_ptr<IShellView> sv;
@@ -1131,9 +1266,11 @@ static winrt::com_ptr<IShellView> GetActiveShellView(HWND hExplorerWnd) {
     return nullptr;
 }
 
-// Extract active folder path and native title purely from PIDL attributes
-// without disk I/O
-static void PopulateFolderInfoFast(IShellView* pView, ExplorerContext& result) {
+// Extract active folder path and native display name purely from PIDLs without
+// disk I/O
+static void PopulateFolderInfoFast(IShellView* pView,
+                                   ExplorerContext& result,
+                                   UniquePidl* outFolderPidl = nullptr) {
     if (!pView) {
         return;
     }
@@ -1150,14 +1287,14 @@ static void PopulateFolderInfoFast(IShellView* pView, ExplorerContext& result) {
         return;
     }
 
-    LPITEMIDLIST pidl = nullptr;
-    if (FAILED(persistFolder->GetCurFolder(&pidl)) || !pidl) {
+    UniquePidl pidl;
+    if (FAILED(persistFolder->GetCurFolder(pidl.put())) || !pidl) {
         return;
     }
 
     winrt::com_ptr<IShellItem> folderItem;
     if (SUCCEEDED(
-            SHCreateItemFromIDList(pidl, IID_PPV_ARGS(folderItem.put()))) &&
+            SHCreateItemFromIDList(pidl.ptr, IID_PPV_ARGS(folderItem.put()))) &&
         folderItem) {
         PWSTR dispName = nullptr;
         if (SUCCEEDED(
@@ -1194,11 +1331,100 @@ static void PopulateFolderInfoFast(IShellView* pView, ExplorerContext& result) {
         }
     }
 
-    CoTaskMemFree(pidl);
+    if (outFolderPidl) {
+        *outFolderPidl = std::move(pidl);
+    }
 }
 
-// Build a zero-disk-I/O context snapshot safe for the 250ms UI polling timer
-// and live labels
+// Capture folder PIDL, IDataObject, and IShellItemArray for native shell
+// extension hosting
+static ShellSelectionSnapshot CaptureShellSelectionSnapshot(HWND hExplorerWnd,
+                                                            IShellView* pView) {
+    ShellSelectionSnapshot snap;
+    snap.hExplorerWnd = hExplorerWnd;
+    if (!pView) {
+        return snap;
+    }
+
+    ExplorerContext folderInfo;
+    PopulateFolderInfoFast(pView, folderInfo, &snap.folderPidl);
+    snap.folderPath = std::move(folderInfo.folderPath);
+    snap.isFilesystemFolder = folderInfo.isFilesystemFolder;
+
+    winrt::com_ptr<IShellItemArray> items;
+    if (SUCCEEDED(
+            pView->GetItemObject(SVGIO_SELECTION, IID_PPV_ARGS(items.put()))) &&
+        items) {
+        DWORD count = 0;
+        if (SUCCEEDED(items->GetCount(&count)) && count > 0) {
+            snap.hasSelection = true;
+            snap.shellItems = std::move(items);
+        }
+    }
+
+    if (snap.hasSelection) {
+        pView->GetItemObject(SVGIO_SELECTION,
+                             IID_PPV_ARGS(snap.dataObject.put()));
+    } else if (snap.folderPidl) {
+        // Wrap the active folder PIDL as a 1-item array for background
+        // IExplorerCommand hosts
+        LPCITEMIDLIST pidlList[1] = {snap.folderPidl.ptr};
+        SHCreateShellItemArrayFromIDLists(1, pidlList, snap.shellItems.put());
+    }
+
+    return snap;
+}
+
+// Compute a fast zero-I/O fingerprint of the current selection to catch F2
+// renames and swaps
+static std::wstring ComputeSelectionFingerprint(IShellView* pView,
+                                                int selectionCount) {
+    if (!pView || selectionCount <= 0) {
+        return L"";
+    }
+
+    winrt::com_ptr<IShellItemArray> items;
+    if (FAILED(
+            pView->GetItemObject(SVGIO_SELECTION, IID_PPV_ARGS(items.put()))) ||
+        !items) {
+        return L"";
+    }
+
+    DWORD actualCount = 0;
+    if (FAILED(items->GetCount(&actualCount)) || actualCount == 0) {
+        return L"";
+    }
+
+    auto appendItemName = [&](DWORD idx, std::wstring& out) {
+        winrt::com_ptr<IShellItem> item;
+        if (SUCCEEDED(items->GetItemAt(idx, item.put())) && item) {
+            PWSTR name = nullptr;
+            if (SUCCEEDED(
+                    item->GetDisplayName(SIGDN_PARENTRELATIVEPARSING, &name)) &&
+                name) {
+                out += name;
+                CoTaskMemFree(name);
+            } else if (SUCCEEDED(
+                           item->GetDisplayName(SIGDN_NORMALDISPLAY, &name)) &&
+                       name) {
+                out += name;
+                CoTaskMemFree(name);
+            }
+        }
+    };
+
+    std::wstring fp;
+    fp.reserve(128);
+    appendItemName(0, fp);
+    if (actualCount > 1) {
+        fp.push_back(L'|');
+        appendItemName(actualCount - 1, fp);
+    }
+    return fp;
+}
+
+// Build a zero-disk-I/O context snapshot safe for the UI polling timer and live
+// labels
 static ExplorerContext GetLightweightContextFromView(IShellView* pView,
                                                      int selectionCount = -1) {
     ExplorerContext result;
@@ -1236,38 +1462,47 @@ static ExplorerContext GetLightweightContextFromView(IShellView* pView,
                 }
 
                 SFGAOF attrs = 0;
-                if (SUCCEEDED(
-                        firstItem->GetAttributes(SFGAO_FILESYSTEM, &attrs)) &&
-                    (attrs & SFGAO_FILESYSTEM)) {
-                    PWSTR fsPath = nullptr;
-                    if (SUCCEEDED(firstItem->GetDisplayName(SIGDN_FILESYSPATH,
-                                                            &fsPath)) &&
-                        fsPath) {
-                        if (!(fsPath[0] == L':' && fsPath[1] == L':')) {
-                            result.selectedPath = fsPath;
-                            result.allSelectedPaths.push_back(fsPath);
-                        }
-                        CoTaskMemFree(fsPath);
-                    } else {
-                        PWSTR relParse = nullptr;
+                if (SUCCEEDED(firstItem->GetAttributes(
+                        SFGAO_FILESYSTEM | SFGAO_FOLDER | SFGAO_STREAM,
+                        &attrs))) {
+                    bool isDir =
+                        (attrs & SFGAO_FOLDER) && !(attrs & SFGAO_STREAM);
+                    result.firstItemIsDirectory = isDir;
+
+                    if (attrs & SFGAO_FILESYSTEM) {
+                        PWSTR fsPath = nullptr;
                         if (SUCCEEDED(firstItem->GetDisplayName(
-                                SIGDN_PARENTRELATIVEPARSING, &relParse)) &&
-                            relParse) {
-                            if (!(relParse[0] == L':' && relParse[1] == L':')) {
-                                std::wstring combined = result.folderPath;
-                                if (!combined.empty()) {
-                                    if (combined.back() != L'\\') {
-                                        combined += L'\\';
-                                    }
-                                    combined += relParse;
-                                } else {
-                                    combined = relParse;
-                                }
-                                result.selectedPath = combined;
-                                result.allSelectedPaths.push_back(
-                                    std::move(combined));
+                                SIGDN_FILESYSPATH, &fsPath)) &&
+                            fsPath) {
+                            if (!(fsPath[0] == L':' && fsPath[1] == L':')) {
+                                result.selectedPath = fsPath;
+                                result.allSelectedPaths.push_back(fsPath);
+                                result.allSelectedIsDir.push_back(isDir);
                             }
-                            CoTaskMemFree(relParse);
+                            CoTaskMemFree(fsPath);
+                        } else {
+                            PWSTR relParse = nullptr;
+                            if (SUCCEEDED(firstItem->GetDisplayName(
+                                    SIGDN_PARENTRELATIVEPARSING, &relParse)) &&
+                                relParse) {
+                                if (!(relParse[0] == L':' &&
+                                      relParse[1] == L':')) {
+                                    std::wstring combined = result.folderPath;
+                                    if (!combined.empty()) {
+                                        if (combined.back() != L'\\') {
+                                            combined += L'\\';
+                                        }
+                                        combined += relParse;
+                                    } else {
+                                        combined = relParse;
+                                    }
+                                    result.selectedPath = combined;
+                                    result.allSelectedPaths.push_back(
+                                        std::move(combined));
+                                    result.allSelectedIsDir.push_back(isDir);
+                                }
+                                CoTaskMemFree(relParse);
+                            }
                         }
                     }
                 }
@@ -1278,8 +1513,8 @@ static ExplorerContext GetLightweightContextFromView(IShellView* pView,
     return result;
 }
 
-// Fallback helper extracting physical file paths via CF_HDROP when
-// IShellItemArray is unavailable
+// Fallback helper extracting physical paths via CF_HDROP when IShellItemArray
+// fails
 static std::vector<std::wstring> GetSelectedPathsHDROP(IShellView* psv) {
     std::vector<std::wstring> files;
     if (!psv) {
@@ -1312,8 +1547,8 @@ static std::vector<std::wstring> GetSelectedPathsHDROP(IShellView* psv) {
     return files;
 }
 
-// Capture complete physical selection paths and folder classifications when
-// invoking an action
+// Capture complete physical selection paths and folder classifications on
+// action click
 static ExplorerContext GetFullExplorerContext(HWND hExplorerWnd) {
     ExplorerContext result;
     if (!hExplorerWnd) {
@@ -1359,8 +1594,12 @@ static ExplorerContext GetFullExplorerContext(HWND hExplorerWnd) {
                     continue;
                 }
 
-                // Skip virtual items (e.g. This PC drives/Control Panel applets
-                // lacking filesystem paths)
+                bool isDir = (attrs & SFGAO_FOLDER) && !(attrs & SFGAO_STREAM);
+                if (i == 0) {
+                    result.firstItemIsDirectory = isDir;
+                }
+
+                // Skip virtual shell items lacking physical filesystem paths
                 if (!(attrs & SFGAO_FILESYSTEM)) {
                     continue;
                 }
@@ -1372,8 +1611,7 @@ static ExplorerContext GetFullExplorerContext(HWND hExplorerWnd) {
                     CoTaskMemFree(path);
 
                     result.allSelectedPaths.push_back(fsPath);
-                    bool isDir =
-                        (attrs & SFGAO_FOLDER) && !(attrs & SFGAO_STREAM);
+                    result.allSelectedIsDir.push_back(isDir);
                     if (isDir) {
                         result.selectedFoldersOnly.push_back(std::move(fsPath));
                     } else {
@@ -1388,18 +1626,22 @@ static ExplorerContext GetFullExplorerContext(HWND hExplorerWnd) {
         result.allSelectedPaths = GetSelectedPathsHDROP(result.shellView.get());
         if (!result.allSelectedPaths.empty()) {
             result.hasClassifiedSelection = false;
+            result.allSelectedIsDir.clear();
         }
     }
 
     if (!result.allSelectedPaths.empty()) {
         result.selectedPath = result.allSelectedPaths[0];
+        if (!result.allSelectedIsDir.empty()) {
+            result.firstItemIsDirectory = result.allSelectedIsDir[0];
+        }
     }
 
     return result;
 }
 
 // Summarize selected item counts and extensions in-memory without touching
-// physical storage
+// storage
 static SelectionSummary SummarizeSelection(IShellView* psv) {
     SelectionSummary summary;
     if (!psv) {
@@ -1437,16 +1679,21 @@ static SelectionSummary SummarizeSelection(IShellView* psv) {
             } else {
                 summary.fileCount++;
                 PWSTR displayName = nullptr;
-                if (SUCCEEDED(item->GetDisplayName(SIGDN_PARENTRELATIVEPARSING,
-                                                   &displayName)) &&
-                    displayName) {
+                if (FAILED(item->GetDisplayName(SIGDN_PARENTRELATIVEPARSING,
+                                                &displayName)) ||
+                    !displayName) {
+                    item->GetDisplayName(SIGDN_NORMALDISPLAY, &displayName);
+                }
+                if (displayName) {
                     PCWSTR ext = PathFindExtensionW(displayName);
-                    if (ext && *ext == L'.') {
+                    if (ext && *ext == L'.' && ext[1] != L'\0') {
                         summary.extensions.push_back(ToLower(ext + 1));
                     } else {
                         summary.extensions.push_back(L"file");
                     }
                     CoTaskMemFree(displayName);
+                } else {
+                    summary.extensions.push_back(L"file");
                 }
             }
         }
@@ -1455,7 +1702,7 @@ static SelectionSummary SummarizeSelection(IShellView* psv) {
 }
 
 // Resolve a safe working directory on the worker thread, falling back to
-// %USERPROFILE% for virtual views
+// %USERPROFILE%
 static std::wstring GetEffectiveWorkingDirectory(
     ExplorerContext const& context) {
     if (context.isFilesystemFolder && !context.folderPath.empty() &&
@@ -1475,7 +1722,7 @@ static std::wstring GetEffectiveWorkingDirectory(
 }
 
 // Enumerate all CabinetWClass Explorer windows belonging to the current
-// explorer.exe process
+// explorer.exe
 static std::vector<HWND> GetFileExplorerWnds() {
     std::vector<HWND> hWnds;
     EnumWindows(
@@ -1501,29 +1748,79 @@ static std::vector<HWND> GetFileExplorerWnds() {
 // Parameter Token Expansion, Filter Evaluation & Worker Process Execution
 // ============================================================================
 
-// Expand command-line placeholders safely while keeping virtual shell folder
-// paths empty
+// Sentinel characters preventing '%' in real filenames from triggering
+// secondary token passes
+static constexpr WCHAR kLiteralPercentSentinel = L'\x01';
+static constexpr WCHAR kValuePercentSentinel = L'\x02';
+
+// Mask literal '%' characters inside resolved paths/names so later passes
+// cannot corrupt them
+static std::wstring MaskPercents(std::wstring value) {
+    for (WCHAR& c : value) {
+        if (c == L'%') {
+            c = kValuePercentSentinel;
+        }
+    }
+    return value;
+}
+
+// Restore both escaped '%%' and filename '%' sentinels back to literal '%'
+static void UnmaskPercents(std::wstring& text) {
+    for (WCHAR& c : text) {
+        if (c == kLiteralPercentSentinel || c == kValuePercentSentinel) {
+            c = L'%';
+        }
+    }
+}
+
+// Determine whether a selected item at index i is a directory using
+// pre-captured flags or fallback
+static bool IsSelectedItemDirectory(ExplorerContext const& context,
+                                    size_t index) {
+    if (index < context.allSelectedIsDir.size()) {
+        return context.allSelectedIsDir[index];
+    }
+    if (index < context.allSelectedPaths.size()) {
+        DWORD attr =
+            GetFileAttributesW(context.allSelectedPaths[index].c_str());
+        return (attr != INVALID_FILE_ATTRIBUTES) &&
+               ((attr & FILE_ATTRIBUTE_DIRECTORY) != 0);
+    }
+    return false;
+}
+
+// Expand command-line placeholders safely (named tokens require closing %; %1
+// stays word-bounded)
 static std::wstring BuildParameters(std::wstring parameters,
                                     ExplorerContext const& context) {
-    if (parameters.empty() || parameters.find(L'%') == std::wstring::npos) {
+    bool hasPercent = (parameters.find(L'%') != std::wstring::npos);
+    bool hasMasked =
+        (parameters.find(kValuePercentSentinel) != std::wstring::npos) ||
+        (parameters.find(kLiteralPercentSentinel) != std::wstring::npos);
+
+    if (parameters.empty() || (!hasPercent && !hasMasked)) {
         return parameters;
     }
 
-    // Mask escaped literal '%%' sequences before evaluating dynamic
-    // placeholders
-    bool hasEscapedPercent = (parameters.find(L"%%") != std::wstring::npos);
-    if (hasEscapedPercent) {
-        ReplacePlaceholder(parameters, L"%%", L"\x01");
+    // Mask escaped literal '%%' sequences before evaluating dynamic tokens
+    if (parameters.find(L"%%") != std::wstring::npos) {
+        ReplacePlaceholder(parameters, L"%%",
+                           std::wstring(1, kLiteralPercentSentinel));
     }
 
-    // Classify selected items into files vs. folders using pre-captured shell
-    // attributes or worker fallback
+    if (parameters.find(L'%') == std::wstring::npos) {
+        UnmaskPercents(parameters);
+        return parameters;
+    }
+
+    // Classify selected items into files vs. folders using pre-captured
+    // attributes
     std::vector<std::wstring> filesOnly;
     std::vector<std::wstring> foldersOnly;
     bool needsItemClassification =
-        (parameters.find(L"%files") != std::wstring::npos ||
-         parameters.find(L"%folders") != std::wstring::npos ||
-         parameters.find(L"%d_smart") != std::wstring::npos);
+        (parameters.find(L"%files%") != std::wstring::npos ||
+         parameters.find(L"%folders%") != std::wstring::npos ||
+         parameters.find(L"%d_smart%") != std::wstring::npos);
 
     if (needsItemClassification) {
         if (context.hasClassifiedSelection) {
@@ -1542,101 +1839,100 @@ static std::wstring BuildParameters(std::wstring parameters,
         }
     }
 
-    // Strip residual %sel_each% tokens so %sel does not partially match their
-    // prefix
+    // Strip residual batch tokens when invoked without active selection items
+    ReplacePlaceholder(parameters, L"\"%sel_each_seq%\"", L"");
+    ReplacePlaceholder(parameters, L"%sel_each_seq%", L"");
     ReplacePlaceholder(parameters, L"\"%sel_each%\"", L"");
     ReplacePlaceholder(parameters, L"%sel_each%", L"");
-    ReplacePlaceholder(parameters, L"\"%sel_each\"", L"");
-    ReplacePlaceholder(parameters, L"%sel_each", L"");
 
     // Expand %files% and %folders% filtered selection lists
-    std::wstring formattedFiles = FormatSelectedItemsQuoted(filesOnly);
+    std::wstring formattedFiles =
+        MaskPercents(FormatSelectedItemsQuoted(filesOnly));
     ReplacePlaceholder(parameters, L"\"%files%\"", formattedFiles);
     ReplacePlaceholder(parameters, L"%files%", formattedFiles);
-    ReplacePlaceholder(parameters, L"\"%files\"", formattedFiles);
-    ReplacePlaceholder(parameters, L"%files", formattedFiles);
 
-    std::wstring formattedFolders = FormatSelectedItemsQuoted(foldersOnly);
+    std::wstring formattedFolders =
+        MaskPercents(FormatSelectedItemsQuoted(foldersOnly));
     ReplacePlaceholder(parameters, L"\"%folders%\"", formattedFolders);
     ReplacePlaceholder(parameters, L"%folders%", formattedFolders);
-    ReplacePlaceholder(parameters, L"\"%folders\"", formattedFolders);
-    ReplacePlaceholder(parameters, L"%folders", formattedFolders);
 
-    // Expand %base%, %basename%, and %file_name% tokens
-    if (parameters.find(L"%base") != std::wstring::npos ||
-        parameters.find(L"%file_name") != std::wstring::npos) {
+    // Expand %base%, %basename%, and %file_name% (single bare %base% stays
+    // unquoted for composite paths)
+    if (parameters.find(L"%base%") != std::wstring::npos ||
+        parameters.find(L"%basename%") != std::wstring::npos ||
+        parameters.find(L"%file_name%") != std::wstring::npos) {
         std::vector<std::wstring> baseNames;
-        for (const auto& p : context.allSelectedPaths) {
-            baseNames.push_back(ExtractBaseName(p));
+        baseNames.reserve(context.allSelectedPaths.size());
+        for (size_t i = 0; i < context.allSelectedPaths.size(); i++) {
+            baseNames.push_back(
+                ExtractBaseName(context.allSelectedPaths[i],
+                                IsSelectedItemDirectory(context, i)));
         }
-        std::wstring quotedBases = FormatSelectedItemsQuoted(baseNames);
-        std::wstring firstBase =
-            !context.allSelectedPaths.empty()
-                ? ExtractBaseName(context.allSelectedPaths[0])
-                : ExtractBaseName(context.firstItemDisplayName);
+
+        std::wstring quotedBases =
+            MaskPercents(FormatSelectedItemsQuoted(baseNames));
+        std::wstring bareBases =
+            (baseNames.size() == 1) ? MaskPercents(baseNames[0]) : quotedBases;
+        std::wstring firstBase = MaskPercents(
+            !baseNames.empty() ? baseNames[0]
+                               : ExtractBaseName(context.firstItemDisplayName,
+                                                 context.firstItemIsDirectory));
 
         ReplacePlaceholder(parameters, L"\"%basename%\"", quotedBases);
-        ReplacePlaceholder(parameters, L"%basename%", quotedBases);
-        ReplacePlaceholder(parameters, L"\"%basename\"", quotedBases);
-        ReplacePlaceholder(parameters, L"%basename", quotedBases);
+        ReplacePlaceholder(parameters, L"%basename%", bareBases);
 
         ReplacePlaceholder(parameters, L"\"%base%\"", quotedBases);
-        ReplacePlaceholder(parameters, L"%base%", quotedBases);
-        ReplacePlaceholder(parameters, L"\"%base\"", quotedBases);
-        ReplacePlaceholder(parameters, L"%base", quotedBases);
+        ReplacePlaceholder(parameters, L"%base%", bareBases);
 
         std::wstring quotedFirstBase =
             firstBase.empty() ? L"" : QuoteArg(firstBase);
         ReplacePlaceholder(parameters, L"\"%file_name%\"", quotedFirstBase);
         ReplacePlaceholder(parameters, L"%file_name%", firstBase);
-        ReplacePlaceholder(parameters, L"\"%file_name\"", quotedFirstBase);
-        ReplacePlaceholder(parameters, L"%file_name", firstBase);
     }
 
     // Expand %name% and %n% item filename tokens
-    if (parameters.find(L"%n") != std::wstring::npos ||
-        parameters.find(L"%name") != std::wstring::npos) {
+    if (parameters.find(L"%n%") != std::wstring::npos ||
+        parameters.find(L"%name%") != std::wstring::npos) {
         std::vector<std::wstring> names;
+        names.reserve(context.allSelectedPaths.size());
         for (const auto& p : context.allSelectedPaths) {
             PCWSTR name = PathFindFileNameW(p.c_str());
             if (name && *name) {
                 names.push_back(name);
             }
         }
-        std::wstring quotedNames = FormatSelectedItemsQuoted(names);
+        std::wstring quotedNames =
+            MaskPercents(FormatSelectedItemsQuoted(names));
         ReplacePlaceholder(parameters, L"\"%name%\"", quotedNames);
         ReplacePlaceholder(parameters, L"%name%", quotedNames);
-        ReplacePlaceholder(parameters, L"\"%name\"", quotedNames);
-        ReplacePlaceholder(parameters, L"%name", quotedNames);
         ReplacePlaceholder(parameters, L"\"%n%\"", quotedNames);
         ReplacePlaceholder(parameters, L"%n%", quotedNames);
-        ReplacePlaceholder(parameters, L"\"%n\"", quotedNames);
-        ReplacePlaceholder(parameters, L"%n", quotedNames);
     }
 
-    // Expand %1% first selected full path token
+    // Expand %1% and classic word-bounded %1 (never matching %10 or %1_foo)
     if (parameters.find(L"%1") != std::wstring::npos) {
-        std::wstring firstItem = context.allSelectedPaths.empty()
-                                     ? L""
-                                     : QuoteArg(context.allSelectedPaths[0]);
+        std::wstring firstItem =
+            context.allSelectedPaths.empty()
+                ? L""
+                : MaskPercents(QuoteArg(context.allSelectedPaths[0]));
         ReplacePlaceholder(parameters, L"\"%1%\"", firstItem);
         ReplacePlaceholder(parameters, L"%1%", firstItem);
         ReplacePlaceholder(parameters, L"\"%1\"", firstItem);
-        ReplacePlaceholder(parameters, L"%1", firstItem);
+        ReplacePlaceholder(parameters, L"%1", firstItem, true);
     }
 
-    // Expand %ext% extension of first selected item
-    if (parameters.find(L"%ext") != std::wstring::npos) {
+    // Expand %ext% extension of first selected file (empty for folders)
+    if (parameters.find(L"%ext%") != std::wstring::npos) {
         std::wstring ext;
-        if (!context.allSelectedPaths.empty()) {
+        if (!context.allSelectedPaths.empty() &&
+            !IsSelectedItemDirectory(context, 0)) {
             PCWSTR extPtr =
                 PathFindExtensionW(context.allSelectedPaths[0].c_str());
             if (extPtr) {
-                ext = extPtr;
+                ext = MaskPercents(extPtr);
             }
         }
         ReplacePlaceholder(parameters, L"%ext%", ext);
-        ReplacePlaceholder(parameters, L"%ext", ext);
     }
 
     // Expand %count% and %c% selection count tokens
@@ -1645,13 +1941,11 @@ static std::wstring BuildParameters(std::wstring parameters,
                                : context.allSelectedPaths.size();
     std::wstring countStr = std::to_wstring(totalSelected);
     ReplacePlaceholder(parameters, L"%count%", countStr);
-    ReplacePlaceholder(parameters, L"%count", countStr);
     ReplacePlaceholder(parameters, L"%c%", countStr);
-    ReplacePlaceholder(parameters, L"%c", countStr);
 
     // Expand %d_name% using native shell display name (supports This PC /
-    // Recycle Bin cleanly)
-    if (parameters.find(L"%d_name") != std::wstring::npos) {
+    // Recycle Bin)
+    if (parameters.find(L"%d_name%") != std::wstring::npos) {
         std::wstring dName = context.folderDisplayName;
         if (dName.empty() && !context.folderPath.empty()) {
             std::wstring dir = context.folderPath;
@@ -1664,120 +1958,104 @@ static std::wstring BuildParameters(std::wstring parameters,
                 dName = namePtr;
             }
         }
+        dName = MaskPercents(dName);
         std::wstring quotedDName = dName.empty() ? L"" : QuoteArg(dName);
         ReplacePlaceholder(parameters, L"\"%d_name%\"", quotedDName);
         ReplacePlaceholder(parameters, L"%d_name%", dName);
-        ReplacePlaceholder(parameters, L"\"%d_name\"", quotedDName);
-        ReplacePlaceholder(parameters, L"%d_name", dName);
     }
 
     // Expand %sel% and %f% full selection list tokens
-    if (parameters.find(L"%sel") != std::wstring::npos ||
-        parameters.find(L"%f") != std::wstring::npos) {
-        std::wstring formatted =
-            context.allSelectedPaths.empty()
-                ? L""
-                : FormatSelectedItemsQuoted(context.allSelectedPaths);
+    if (parameters.find(L"%sel%") != std::wstring::npos ||
+        parameters.find(L"%f%") != std::wstring::npos) {
+        std::wstring formatted = context.allSelectedPaths.empty()
+                                     ? L""
+                                     : MaskPercents(FormatSelectedItemsQuoted(
+                                           context.allSelectedPaths));
         ReplacePlaceholder(parameters, L"\"%sel%\"", formatted);
         ReplacePlaceholder(parameters, L"%sel%", formatted);
-        ReplacePlaceholder(parameters, L"\"%sel\"", formatted);
-        ReplacePlaceholder(parameters, L"%sel", formatted);
         ReplacePlaceholder(parameters, L"\"%f%\"", formatted);
         ReplacePlaceholder(parameters, L"%f%", formatted);
-        ReplacePlaceholder(parameters, L"\"%f\"", formatted);
-        ReplacePlaceholder(parameters, L"%f", formatted);
     }
 
     // Resolve physical folder path strictly when SFGAO_FILESYSTEM was verified
-    // (empty on virtual folders)
     std::wstring physicalDir =
         (context.isFilesystemFolder && !context.folderPath.empty())
-            ? context.folderPath
+            ? MaskPercents(context.folderPath)
             : L"";
     std::wstring quotedPhysicalPath =
         physicalDir.empty() ? L"" : QuoteArg(physicalDir);
 
+    // Expand %item_dir% to first selected item's parent directory or active
+    // physical folder
+    if (parameters.find(L"%item_dir%") != std::wstring::npos) {
+        std::wstring itemDir = !context.allSelectedPaths.empty()
+                                   ? MaskPercents(ExtractDirectoryPath(
+                                         context.allSelectedPaths[0]))
+                                   : physicalDir;
+        if (itemDir.empty()) {
+            itemDir = physicalDir;
+        }
+        std::wstring quotedItemDir = itemDir.empty() ? L"" : QuoteArg(itemDir);
+        ReplacePlaceholder(parameters, L"\"%item_dir%\"", quotedItemDir);
+        ReplacePlaceholder(parameters, L"%item_dir%", itemDir);
+    }
+
     // Expand %d_smart% to first selected folder or active physical folder
-    if (parameters.find(L"%d_smart") != std::wstring::npos) {
+    if (parameters.find(L"%d_smart%") != std::wstring::npos) {
         std::wstring smartDir =
-            !foldersOnly.empty() ? foldersOnly[0] : physicalDir;
+            !foldersOnly.empty() ? MaskPercents(foldersOnly[0]) : physicalDir;
         std::wstring quotedSmart = smartDir.empty() ? L"" : QuoteArg(smartDir);
         ReplacePlaceholder(parameters, L"\"%d_smart%\"", quotedSmart);
         ReplacePlaceholder(parameters, L"%d_smart%", smartDir);
-        ReplacePlaceholder(parameters, L"\"%d_smart\"", quotedSmart);
-        ReplacePlaceholder(parameters, L"%d_smart", smartDir);
     }
 
     // Expand %path%, %dir%, and %d% active directory tokens
     ReplacePlaceholder(parameters, L"\"%path%\"", quotedPhysicalPath);
     ReplacePlaceholder(parameters, L"%path%", physicalDir);
-    ReplacePlaceholder(parameters, L"\"%path\"", quotedPhysicalPath);
-    ReplacePlaceholder(parameters, L"%path", physicalDir);
 
     ReplacePlaceholder(parameters, L"\"%dir%\"", quotedPhysicalPath);
     ReplacePlaceholder(parameters, L"%dir%", physicalDir);
-    ReplacePlaceholder(parameters, L"\"%dir\"", quotedPhysicalPath);
-    ReplacePlaceholder(parameters, L"%dir", physicalDir);
 
     ReplacePlaceholder(parameters, L"\"%d%\"", quotedPhysicalPath);
     ReplacePlaceholder(parameters, L"%d%", physicalDir);
-    ReplacePlaceholder(parameters, L"\"%d\"", quotedPhysicalPath);
-    ReplacePlaceholder(parameters, L"%d", physicalDir);
 
     // Expand %parent% and %p% parent directory tokens
-    if (parameters.find(L"%p") != std::wstring::npos ||
-        parameters.find(L"%parent") != std::wstring::npos) {
+    if (parameters.find(L"%p%") != std::wstring::npos ||
+        parameters.find(L"%parent%") != std::wstring::npos) {
         std::wstring p;
-        if (!physicalDir.empty()) {
-            std::wstring parent = physicalDir;
-            while (!parent.empty() &&
-                   (parent.back() == L'\\' || parent.back() == L'/')) {
-                parent.pop_back();
-            }
-            if (parent.length() == 2 && parent[1] == L':') {
-                p = parent + L'\\';
-            } else {
-                size_t slash = parent.find_last_of(L"\\/");
-                if (slash != std::wstring::npos) {
-                    p = parent.substr(0, slash);
-                    if (p.length() == 2 && p[1] == L':') {
-                        p += L'\\';
-                    }
-                }
-            }
+        if (context.isFilesystemFolder && !context.folderPath.empty()) {
+            p = MaskPercents(ExtractDirectoryPath(context.folderPath));
         }
 
         std::wstring quotedParent = p.empty() ? L"" : QuoteArg(p);
         ReplacePlaceholder(parameters, L"\"%parent%\"", quotedParent);
         ReplacePlaceholder(parameters, L"%parent%", p);
-        ReplacePlaceholder(parameters, L"\"%parent\"", quotedParent);
-        ReplacePlaceholder(parameters, L"%parent", p);
 
         ReplacePlaceholder(parameters, L"\"%p%\"", quotedParent);
         ReplacePlaceholder(parameters, L"%p%", p);
-        ReplacePlaceholder(parameters, L"\"%p\"", quotedParent);
-        ReplacePlaceholder(parameters, L"%p", p);
     }
 
-    // Restore escaped literal percent signs
-    if (hasEscapedPercent) {
-        ReplacePlaceholder(parameters, L"\x01", L"%");
-    }
-
+    // Restore both escaped '%%' and literal '%' characters from real filenames
+    UnmaskPercents(parameters);
     return parameters;
 }
 
-// Resolve dynamic UI button/menu label tokens with zero disk I/O and virtual
-// shell item support
+// Resolve dynamic UI button/menu label tokens with zero disk I/O and strict
+// closing %
 static std::wstring ResolveLabelTokens(std::wstring label,
                                        const ExplorerContext& context) {
     if (label.find(L'%') == std::wstring::npos) {
         return label;
     }
 
-    bool hasEscapedPercent = (label.find(L"%%") != std::wstring::npos);
-    if (hasEscapedPercent) {
-        ReplacePlaceholder(label, L"%%", L"\x01");
+    if (label.find(L"%%") != std::wstring::npos) {
+        ReplacePlaceholder(label, L"%%",
+                           std::wstring(1, kLiteralPercentSentinel));
+    }
+
+    if (label.find(L'%') == std::wstring::npos) {
+        UnmaskPercents(label);
+        return label;
     }
 
     size_t countVal = context.selectionCount > 0
@@ -1785,45 +2063,37 @@ static std::wstring ResolveLabelTokens(std::wstring label,
                           : context.allSelectedPaths.size();
     std::wstring countStr = std::to_wstring(countVal);
     ReplacePlaceholder(label, L"%count%", countStr);
-    ReplacePlaceholder(label, L"%count", countStr);
     ReplacePlaceholder(label, L"%c%", countStr);
-    ReplacePlaceholder(label, L"%c", countStr);
 
-    // Determine primary item text from filesystem parsing name or virtual
-    // normal display name
+    // Determine primary item text from filesystem path or virtual display name
     std::wstring primaryItemRef = !context.allSelectedPaths.empty()
                                       ? context.allSelectedPaths[0]
                                       : context.firstItemDisplayName;
 
-    std::wstring baseName = ExtractBaseName(primaryItemRef);
+    std::wstring baseName = MaskPercents(
+        ExtractBaseName(primaryItemRef, context.firstItemIsDirectory));
     ReplacePlaceholder(label, L"%basename%", baseName);
-    ReplacePlaceholder(label, L"%basename", baseName);
     ReplacePlaceholder(label, L"%file_name%", baseName);
-    ReplacePlaceholder(label, L"%file_name", baseName);
     ReplacePlaceholder(label, L"%base%", baseName);
-    ReplacePlaceholder(label, L"%base", baseName);
 
     std::wstring fileName;
     if (!primaryItemRef.empty()) {
         PCWSTR n = PathFindFileNameW(primaryItemRef.c_str());
-        fileName = (n && *n) ? n : primaryItemRef;
+        fileName = MaskPercents((n && *n) ? n : primaryItemRef);
     }
     ReplacePlaceholder(label, L"%name%", fileName);
-    ReplacePlaceholder(label, L"%name", fileName);
     ReplacePlaceholder(label, L"%n%", fileName);
-    ReplacePlaceholder(label, L"%n", fileName);
     ReplacePlaceholder(label, L"%1%", fileName);
-    ReplacePlaceholder(label, L"%1", fileName);
+    ReplacePlaceholder(label, L"%1", fileName, true);
 
     std::wstring ext;
-    if (!context.allSelectedPaths.empty()) {
+    if (!context.allSelectedPaths.empty() && !context.firstItemIsDirectory) {
         PCWSTR e = PathFindExtensionW(context.allSelectedPaths[0].c_str());
         if (e) {
-            ext = e;
+            ext = MaskPercents(e);
         }
     }
     ReplacePlaceholder(label, L"%ext%", ext);
-    ReplacePlaceholder(label, L"%ext", ext);
 
     std::wstring dName = context.folderDisplayName;
     if (dName.empty() && !context.folderPath.empty()) {
@@ -1836,27 +2106,29 @@ static std::wstring ResolveLabelTokens(std::wstring label,
             dName = dirName;
         }
     }
+    dName = MaskPercents(dName);
     ReplacePlaceholder(label, L"%d_name%", dName);
-    ReplacePlaceholder(label, L"%d_name", dName);
 
     std::wstring safePath =
-        context.isFilesystemFolder ? context.folderPath : L"";
-    ReplacePlaceholder(label, L"%path%", safePath);
-    ReplacePlaceholder(label, L"%path", safePath);
-    ReplacePlaceholder(label, L"%dir%", safePath);
-    ReplacePlaceholder(label, L"%dir", safePath);
-    ReplacePlaceholder(label, L"%d%", safePath);
-    ReplacePlaceholder(label, L"%d", safePath);
-
-    if (hasEscapedPercent) {
-        ReplacePlaceholder(label, L"\x01", L"%");
+        context.isFilesystemFolder ? MaskPercents(context.folderPath) : L"";
+    std::wstring itemDir =
+        !context.allSelectedPaths.empty()
+            ? MaskPercents(ExtractDirectoryPath(context.allSelectedPaths[0]))
+            : safePath;
+    if (itemDir.empty()) {
+        itemDir = safePath;
     }
+    ReplacePlaceholder(label, L"%item_dir%", itemDir);
+    ReplacePlaceholder(label, L"%path%", safePath);
+    ReplacePlaceholder(label, L"%dir%", safePath);
+    ReplacePlaceholder(label, L"%d%", safePath);
 
+    UnmaskPercents(label);
     return label;
 }
 
-// Evaluate matchExtensions boolean filter expressions (OR `,`, AND `+`,
-// exclusions `-`, `only`, `hide`)
+// Evaluate matchExtensions boolean expressions (OR `,`, AND `+`, exclusions
+// `-`, `only`, `hide`)
 static bool ItemMatchesExtensionFilter(const std::wstring& filterPattern,
                                        const SelectionSummary& summary) {
     std::wstring filter = TrimWhitespaceAndQuotes(filterPattern);
@@ -1867,8 +2139,7 @@ static bool ItemMatchesExtensionFilter(const std::wstring& filterPattern,
     // Check global `hide` / `hidden` override token across word boundaries
     std::wstring lowerFilter = ToLower(filter);
     size_t hPos = 0;
-    while ((hPos = lowerFilter.find_first_of(L"hH", hPos)) !=
-           std::wstring::npos) {
+    while ((hPos = lowerFilter.find(L'h', hPos)) != std::wstring::npos) {
         std::wstring_view sv(lowerFilter.c_str() + hPos);
         size_t matchLen = 0;
         if (sv.starts_with(L"hidden")) {
@@ -1892,7 +2163,43 @@ static bool ItemMatchesExtensionFilter(const std::wstring& filterPattern,
         hPos++;
     }
 
-    // Split top-level OR branches and negative veto rules while respecting
+    // Helper checking whether a normalized exclusion token vetoes the selection
+    auto matchesExclusion = [&](const std::wstring& neg) -> bool {
+        if (summary.count == 0) {
+            return false;
+        }
+        for (const auto& ext : summary.extensions) {
+            bool isDir = (ext == L"folder");
+            if (isDir && neg == L"folder") {
+                return true;
+            }
+            if (!isDir && (neg == L"file" || ext == neg)) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    // Normalize a negative token prefixed with '-' or '~'
+    auto normalizeNegToken = [](std::wstring raw) -> std::wstring {
+        if (!raw.empty() && (raw.front() == L'-' || raw.front() == L'~')) {
+            raw.erase(raw.begin());
+        }
+        raw = TrimWhitespaceAndQuotes(raw);
+        if (!raw.empty() && raw.front() == L'.') {
+            raw.erase(raw.begin());
+        }
+        raw = ToLower(raw);
+        if (raw == L"dir" || raw == L"directory" || raw == L"folders") {
+            return L"folder";
+        }
+        if (raw == L"files") {
+            return L"file";
+        }
+        return raw;
+    };
+
+    // Split top-level OR branches and global negative vetoes while respecting
     // parentheses
     std::vector<std::wstring> orBranches;
     std::vector<std::wstring> negativeTokens;
@@ -1923,21 +2230,9 @@ static bool ItemMatchesExtensionFilter(const std::wstring& filterPattern,
                 return false;
             }
 
-            if (rawToken.front() == L'-' || rawToken.front() == L'~') {
-                rawToken.erase(rawToken.begin());
-                rawToken = TrimWhitespaceAndQuotes(rawToken);
-                if (!rawToken.empty() && rawToken.front() == L'.') {
-                    rawToken.erase(rawToken.begin());
-                }
-                rawToken = ToLower(rawToken);
-                if (rawToken == L"dir" || rawToken == L"directory" ||
-                    rawToken == L"folders") {
-                    rawToken = L"folder";
-                }
-                if (rawToken == L"files") {
-                    rawToken = L"file";
-                }
-                negativeTokens.push_back(rawToken);
+            if ((rawToken.front() == L'-' || rawToken.front() == L'~') &&
+                rawToken.find(L'+') == std::wstring::npos) {
+                negativeTokens.push_back(normalizeNegToken(rawToken));
             } else {
                 orBranches.push_back(rawToken);
             }
@@ -1945,17 +2240,9 @@ static bool ItemMatchesExtensionFilter(const std::wstring& filterPattern,
     }
 
     // Enforce global negative exclusions across all selected items
-    if (summary.count > 0 && !negativeTokens.empty()) {
-        for (const auto& ext : summary.extensions) {
-            bool isDir = (ext == L"folder");
-            for (const auto& neg : negativeTokens) {
-                if (isDir && neg == L"folder") {
-                    return false;
-                }
-                if (!isDir && (neg == L"file" || ext == neg)) {
-                    return false;
-                }
-            }
+    for (const auto& neg : negativeTokens) {
+        if (matchesExclusion(neg)) {
+            return false;
         }
     }
 
@@ -1963,17 +2250,26 @@ static bool ItemMatchesExtensionFilter(const std::wstring& filterPattern,
         return summary.count > 0;
     }
 
-    // Evaluate a single atomic filter predicate against the current selection
-    // summary
+    // Evaluate a single atomic filter predicate against the selection summary
     auto evalAtomicToken = [&](std::wstring token) -> bool {
         token = ToLower(TrimWhitespaceAndQuotes(token));
         if (token == L"hide" || token == L"hidden") {
             return false;
         }
 
+        // Support branch-local exclusions inside '+' expressions (e.g. files +
+        // -zip)
+        if (!token.empty() &&
+            (token.front() == L'-' || token.front() == L'~')) {
+            return !matchesExclusion(normalizeNegToken(token));
+        }
+
         if (token.starts_with(L"only ") || token.starts_with(L"only:") ||
             token.starts_with(L"only=") || token.starts_with(L"only(")) {
-            if (summary.count == 0 || summary.folderCount > 0) {
+            // Require every selected item to be a classified regular file (no
+            // vacuous matches)
+            if (summary.count == 0 || summary.folderCount > 0 ||
+                summary.extensions.size() != summary.count) {
                 return false;
             }
 
@@ -2084,29 +2380,35 @@ static bool ItemMatchesExtensionFilter(const std::wstring& filterPattern,
     };
 
     // Evaluate OR branches where '+' requires all sub-predicates in that branch
-    // to match
+    // to pass
     for (const auto& branch : orBranches) {
         bool branchPassed = true;
         size_t bStart = 0;
-        while (bStart < branch.size()) {
-            size_t bEnd = branch.find(L'+', bStart);
-            if (bEnd == std::wstring::npos) {
-                bEnd = branch.size();
+        int bParen = 0;
+        for (size_t i = 0; i <= branch.size(); i++) {
+            if (i < branch.size()) {
+                if (branch[i] == L'(') {
+                    bParen++;
+                } else if (branch[i] == L')' && bParen > 0) {
+                    bParen--;
+                }
             }
-            std::wstring subToken =
-                TrimWhitespaceAndQuotes(branch.substr(bStart, bEnd - bStart));
-            bStart = bEnd + 1;
+            if (i == branch.size() || (bParen == 0 && branch[i] == L'+')) {
+                std::wstring subToken =
+                    TrimWhitespaceAndQuotes(branch.substr(bStart, i - bStart));
+                bStart = i + 1;
 
-            if (subToken.empty()) {
-                continue;
-            }
-            std::wstring lowerSub = ToLower(subToken);
-            if (lowerSub == L"hide" || lowerSub == L"hidden") {
-                return false;
-            }
-            if (!evalAtomicToken(subToken)) {
-                branchPassed = false;
-                break;
+                if (subToken.empty()) {
+                    continue;
+                }
+                std::wstring lowerSub = ToLower(subToken);
+                if (lowerSub == L"hide" || lowerSub == L"hidden") {
+                    return false;
+                }
+                if (!evalAtomicToken(subToken)) {
+                    branchPassed = false;
+                    break;
+                }
             }
         }
 
@@ -2119,7 +2421,7 @@ static bool ItemMatchesExtensionFilter(const std::wstring& filterPattern,
 }
 
 // Mutex and handle list tracking background worker threads so Wh_ModUninit
-// joins cleanly
+// joins safely
 static std::mutex g_launchThreadsMutex;
 static std::vector<HANDLE> g_launchThreads;
 
@@ -2138,8 +2440,7 @@ static void TrackLaunchThread(HANDLE thread) {
     g_launchThreads.push_back(thread);
 }
 
-// Wait for all active background command-launching worker threads to finish
-// before DLL unload
+// Wait for all active background worker threads to finish before DLL unload
 static void WaitForLaunchThreads() {
     std::vector<HANDLE> threads;
     {
@@ -2152,8 +2453,8 @@ static void WaitForLaunchThreads() {
     }
 }
 
-// Spawn a COM-initialized background worker thread to execute shell or process
-// operations off the UI thread
+// Spawn a COM STA background worker thread for shell and process work off the
+// UI thread
 static void RunShellWorkOnWorkerThread(std::function<void()> work) {
     if (g_unloading) {
         return;
@@ -2185,104 +2486,233 @@ static void RunShellWorkOnWorkerThread(std::function<void()> work) {
     }
 }
 
-// Invoke ShellExecuteExW synchronously on the worker thread without blocking
-// Explorer's UI
+// Wait for a child process handle in 100ms slices so Wh_ModUninit never
+// deadlocks
+static void WaitForProcessUnloadSafe(HANDLE hProcess) {
+    if (!hProcess) {
+        return;
+    }
+    while (!g_unloading) {
+        if (WaitForSingleObject(hProcess, 100) != WAIT_TIMEOUT) {
+            break;
+        }
+    }
+}
+
+// Launch an executable or batch script via CreateProcessW with CREATE_NO_WINDOW
+// (zero flash)
+static bool TryExecuteProcessSilent(std::wstring const& command,
+                                    std::wstring const& parameters,
+                                    std::wstring const& workingDir,
+                                    bool waitForExit) {
+    std::wstring lowerCmd = ToLower(command);
+    bool isExe = lowerCmd.ends_with(L".exe");
+    bool isBatch = lowerCmd.ends_with(L".bat") || lowerCmd.ends_with(L".cmd");
+    if (!isExe && !isBatch) {
+        return false;
+    }
+
+    std::wstring appName;
+    std::wstring cmdLine;
+    if (isExe) {
+        if (PathFileExistsW(command.c_str())) {
+            appName = command;
+        }
+        cmdLine = QuoteArg(command);
+        if (!parameters.empty()) {
+            cmdLine += L' ';
+            cmdLine += parameters;
+        }
+    } else {
+        appName = ResolveCommandPath(L"cmd.exe");
+        cmdLine = L"\"cmd.exe\" /c \"" + QuoteArg(command);
+        if (!parameters.empty()) {
+            cmdLine += L' ';
+            cmdLine += parameters;
+        }
+        cmdLine += L'"';
+    }
+
+    std::vector<WCHAR> mutableCmdLine(cmdLine.begin(), cmdLine.end());
+    mutableCmdLine.push_back(L'\0');
+
+    STARTUPINFOW si{};
+    si.cb = sizeof(si);
+    si.dwFlags = STARTF_USESHOWWINDOW;
+    si.wShowWindow = SW_HIDE;
+
+    PROCESS_INFORMATION pi{};
+    BOOL created = CreateProcessW(
+        appName.empty() ? nullptr : appName.c_str(), mutableCmdLine.data(),
+        nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr,
+        !workingDir.empty() ? workingDir.c_str() : nullptr, &si, &pi);
+
+    if (!created) {
+        return false;
+    }
+
+    CloseHandle(pi.hThread);
+    if (waitForExit) {
+        WaitForProcessUnloadSafe(pi.hProcess);
+    }
+    CloseHandle(pi.hProcess);
+    return true;
+}
+
+// Invoke a process on the worker thread with optional zero-flash hiding and
+// sequential waiting
 static void ExecuteProcess(std::wstring const& command,
                            std::wstring const& parameters,
-                           std::wstring const& workingDir) {
+                           std::wstring const& workingDir,
+                           bool waitForExit = false,
+                           bool hideWindow = false) {
+    if (hideWindow &&
+        TryExecuteProcessSilent(command, parameters, workingDir, waitForExit)) {
+        return;
+    }
+
     SHELLEXECUTEINFOW execInfo{};
     execInfo.cbSize = sizeof(execInfo);
     execInfo.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC;
+    if (waitForExit) {
+        execInfo.fMask |= SEE_MASK_NOCLOSEPROCESS;
+    }
     execInfo.lpFile = command.c_str();
     execInfo.lpParameters = parameters.empty() ? nullptr : parameters.c_str();
     execInfo.lpDirectory = !workingDir.empty() ? workingDir.c_str() : nullptr;
-    execInfo.nShow = SW_SHOWNORMAL;
+    execInfo.nShow = hideWindow ? SW_HIDE : SW_SHOWNORMAL;
 
     if (!ShellExecuteExW(&execInfo)) {
         Wh_Log(L"ShellExecuteExW failed for %s: %u", command.c_str(),
                GetLastError());
+        return;
+    }
+
+    if (waitForExit && execInfo.hProcess) {
+        WaitForProcessUnloadSafe(execInfo.hProcess);
+        CloseHandle(execInfo.hProcess);
     }
 }
 
-// Resolve command path, working directory, and batch/single parameter tokens on
-// the worker thread
+// Resolve command path, working directory, and parallel/sequential batch tokens
+// on worker
 static void LaunchItemForWindow(HWND hExplorerWnd,
                                 ActionItem const& item,
                                 ExplorerContext const& capturedContext) {
-    std::wstring command = ResolveCommandPath(item.command);
-    Wh_Log(L"Launching %s for window %08X, path: %s", item.command.c_str(),
+    bool hideWindow = false;
+    std::wstring rawCommand = StripSilentPrefix(item.command, &hideWindow);
+    if (rawCommand.empty()) {
+        return;
+    }
+
+    std::wstring command = ResolveCommandPath(rawCommand);
+    Wh_Log(L"Launching %s%s for window %08X, path: %s",
+           hideWindow ? L"[silent] " : L"", rawCommand.c_str(),
            static_cast<DWORD>(reinterpret_cast<ULONG_PTR>(hExplorerWnd)),
            capturedContext.folderPath.c_str());
 
     std::wstring workingDir = GetEffectiveWorkingDirectory(capturedContext);
 
-    if (item.parameters.find(L"%sel_each%") != std::wstring::npos ||
-        item.parameters.find(L"%sel_each") != std::wstring::npos) {
+    bool isSequentialBatch =
+        (item.parameters.find(L"%sel_each_seq%") != std::wstring::npos);
+    bool isParallelBatch =
+        !isSequentialBatch &&
+        (item.parameters.find(L"%sel_each%") != std::wstring::npos);
+
+    if (isSequentialBatch || isParallelBatch) {
         if (capturedContext.allSelectedPaths.empty()) {
-            // Skip launching empty per-item batch commands in virtual locations
-            // with no physical files
+            // Skip launching empty per-item batch commands in virtual views
+            // with no files
             if (!capturedContext.isFilesystemFolder &&
                 capturedContext.selectionCount > 0) {
                 Wh_Log(
-                    L"Skipping %%sel_each%% in virtual folder without "
+                    L"Skipping batch token in virtual folder without "
                     L"filesystem items");
                 return;
             }
-            std::wstring param = item.parameters;
-            ReplacePlaceholder(param, L"\"%sel_each%\"", L"");
-            ReplacePlaceholder(param, L"%sel_each%", L"");
-            ReplacePlaceholder(param, L"\"%sel_each\"", L"");
-            ReplacePlaceholder(param, L"%sel_each", L"");
-            param = BuildParameters(param, capturedContext);
-            ExecuteProcess(command, param, workingDir);
+            std::wstring param =
+                BuildParameters(item.parameters, capturedContext);
+            ExecuteProcess(command, param, workingDir, isSequentialBatch,
+                           hideWindow);
             return;
         }
 
         size_t count =
             std::min(capturedContext.allSelectedPaths.size(), kMaxBatchSpawn);
         for (size_t i = 0; i < count; i++) {
-            const auto& path = capturedContext.allSelectedPaths[i];
-            std::wstring param = item.parameters;
-            std::wstring quotedPath = QuoteArg(path);
-
-            ReplacePlaceholder(param, L"\"%sel_each%\"", quotedPath);
-            ReplacePlaceholder(param, L"\"%sel_each\"", quotedPath);
-            ReplacePlaceholder(param, L"%sel_each%", quotedPath);
-            ReplacePlaceholder(param, L"%sel_each", quotedPath);
-
-            PCWSTR namePtr = PathFindFileNameW(path.c_str());
-            PCWSTR extPtr = PathFindExtensionW(path.c_str());
-            std::wstring baseName = ExtractBaseName(path);
-
-            std::wstring nameStr = namePtr ? namePtr : L"";
-            if (!nameStr.empty() && nameStr.find(L' ') != std::wstring::npos) {
-                nameStr = QuoteArg(nameStr);
+            if (g_unloading) {
+                break;
             }
+
+            const auto& path = capturedContext.allSelectedPaths[i];
+            bool isDir = IsSelectedItemDirectory(capturedContext, i);
+            std::wstring param = item.parameters;
+
+            // Mask escaped literal '%%' before expanding per-item batch tokens
+            if (param.find(L"%%") != std::wstring::npos) {
+                ReplacePlaceholder(param, L"%%",
+                                   std::wstring(1, kLiteralPercentSentinel));
+            }
+
+            std::wstring quotedPath = MaskPercents(QuoteArg(path));
+            if (isSequentialBatch) {
+                ReplacePlaceholder(param, L"\"%sel_each_seq%\"", quotedPath);
+                ReplacePlaceholder(param, L"%sel_each_seq%", quotedPath);
+            } else {
+                ReplacePlaceholder(param, L"\"%sel_each%\"", quotedPath);
+                ReplacePlaceholder(param, L"%sel_each%", quotedPath);
+            }
+
+            // Expand per-item tokens while leaving %file_name% pinned to the
+            // first item
+            PCWSTR namePtr = PathFindFileNameW(path.c_str());
+            PCWSTR extPtr = isDir ? nullptr : PathFindExtensionW(path.c_str());
+            std::wstring baseName = MaskPercents(ExtractBaseName(path, isDir));
+            std::wstring quotedBase =
+                baseName.empty() ? L"" : QuoteArg(baseName);
+            std::wstring itemDir = MaskPercents(ExtractDirectoryPath(path));
+            if (itemDir.empty() && capturedContext.isFilesystemFolder) {
+                itemDir = MaskPercents(capturedContext.folderPath);
+            }
+
+            std::wstring rawName = namePtr ? MaskPercents(namePtr) : L"";
+            std::wstring quotedName = rawName.empty() ? L"" : QuoteArg(rawName);
+            std::wstring safeUnquotedName =
+                (!rawName.empty() && rawName.find(L' ') != std::wstring::npos)
+                    ? quotedName
+                    : rawName;
+
+            ReplacePlaceholder(param, L"\"%basename%\"", quotedBase);
             ReplacePlaceholder(param, L"%basename%", baseName);
-            ReplacePlaceholder(param, L"%basename", baseName);
-            ReplacePlaceholder(param, L"%file_name%", baseName);
-            ReplacePlaceholder(param, L"%file_name", baseName);
+            ReplacePlaceholder(param, L"\"%base%\"", quotedBase);
             ReplacePlaceholder(param, L"%base%", baseName);
-            ReplacePlaceholder(param, L"%base", baseName);
-            ReplacePlaceholder(param, L"%name%", nameStr);
-            ReplacePlaceholder(param, L"%name", nameStr);
-            ReplacePlaceholder(param, L"%n%", nameStr);
-            ReplacePlaceholder(param, L"%n", nameStr);
-            ReplacePlaceholder(param, L"%ext%", extPtr ? extPtr : L"");
-            ReplacePlaceholder(param, L"%ext", extPtr ? extPtr : L"");
+
+            std::wstring quotedItemDir =
+                itemDir.empty() ? L"" : QuoteArg(itemDir);
+            ReplacePlaceholder(param, L"\"%item_dir%\"", quotedItemDir);
+            ReplacePlaceholder(param, L"%item_dir%", itemDir);
+
+            ReplacePlaceholder(param, L"\"%name%\"", quotedName);
+            ReplacePlaceholder(param, L"\"%n%\"", quotedName);
+            ReplacePlaceholder(param, L"%name%", safeUnquotedName);
+            ReplacePlaceholder(param, L"%n%", safeUnquotedName);
+
+            std::wstring extStr = extPtr ? MaskPercents(extPtr) : L"";
+            ReplacePlaceholder(param, L"%ext%", extStr);
 
             param = BuildParameters(param, capturedContext);
-            ExecuteProcess(command, param, workingDir);
+            ExecuteProcess(command, param, workingDir, isSequentialBatch,
+                           hideWindow);
         }
         return;
     }
 
     std::wstring parameters = BuildParameters(item.parameters, capturedContext);
-    ExecuteProcess(command, parameters, workingDir);
+    ExecuteProcess(command, parameters, workingDir, false, hideWindow);
 }
 
 // Synthesize an Alt+P or Alt+Shift+P shortcut cleanly while neutralizing held
-// Ctrl/Shift modifiers
+// modifiers
 static void SendExplorerPaneToggleShortcut(bool withShift) {
     std::vector<INPUT> inputs;
     inputs.reserve(10);
@@ -2380,7 +2810,8 @@ static void OnActionInvoked(
 // Icon Extraction, Premultiplied Bitmap Decoding & Theme-Aware Caching
 // ============================================================================
 
-// Premultiplied BGRA pixel buffer decoded from HICON or shell image factories
+// Premultiplied BGRA pixel buffer decoded from HICON, HBITMAP, or shell
+// factories
 struct DecodedIcon {
     int width = 0;
     int height = 0;
@@ -2399,7 +2830,7 @@ static void ClearIconCache() {
 }
 
 // Follow WindowsApps AppExecLink reparse points (e.g. wt.exe) to their real
-// binary path for icon extraction
+// binary
 static std::wstring ResolveAppExecutionAlias(std::wstring const& path) {
     DWORD attributes = GetFileAttributesW(path.c_str());
     if (attributes == INVALID_FILE_ATTRIBUTES ||
@@ -2469,11 +2900,15 @@ static HICON ExtractCommandIcon(std::wstring const& command) {
     return nullptr;
 }
 
-// Read top-down 32-bpp RGB/BGRA pixels out of a GDI HBITMAP
+// Read top-down 32-bpp BGRA pixels out of a GDI HBITMAP
 static bool ReadBitmapPixels(HBITMAP hBitmap, DecodedIcon* decoded) {
+    if (!hBitmap || !decoded) {
+        return false;
+    }
+
     BITMAP bm{};
     if (!GetObject(hBitmap, sizeof(bm), &bm) || bm.bmWidth <= 0 ||
-        bm.bmHeight <= 0) {
+        bm.bmHeight <= 0 || bm.bmWidth > 512 || bm.bmHeight > 512) {
         return false;
     }
 
@@ -2524,7 +2959,20 @@ static void MakeOpaque(std::vector<uint8_t>& pixels) {
     }
 }
 
-// Decode a monochrome AND/XOR mask HBITMAP into an RGBA pixel buffer
+// Premultiply RGB channels by alpha in place for straight-alpha 32-bpp buffers
+static void PremultiplyAlpha(std::vector<uint8_t>& pixels) {
+    for (size_t p = 0; p < pixels.size(); p += 4) {
+        uint8_t alpha = pixels[p + 3];
+        if (alpha != 255) {
+            pixels[p] = static_cast<uint8_t>(pixels[p] * alpha / 255);
+            pixels[p + 1] = static_cast<uint8_t>(pixels[p + 1] * alpha / 255);
+            pixels[p + 2] = static_cast<uint8_t>(pixels[p + 2] * alpha / 255);
+        }
+    }
+}
+
+// Decode a monochrome AND/XOR mask HBITMAP into a premultiplied BGRA pixel
+// buffer
 static bool DecodeMonochromeIcon(HBITMAP hbmMask, DecodedIcon* decoded) {
     DecodedIcon mask;
     if (!ReadBitmapPixels(hbmMask, &mask) || mask.height % 2 != 0) {
@@ -2558,7 +3006,7 @@ static bool DecodeMonochromeIcon(HBITMAP hbmMask, DecodedIcon* decoded) {
     return true;
 }
 
-// Convert a Win32 HICON into premultiplied BGRA pixels required by WinUI
+// Convert a Win32 HICON into premultiplied BGRA pixels for WinUI
 // WriteableBitmap
 static bool DecodeIcon(HICON hIcon, DecodedIcon* decoded) {
     ICONINFO iconInfo{};
@@ -2572,16 +3020,7 @@ static bool DecodeIcon(HICON hIcon, DecodedIcon* decoded) {
             if (HasNoAlphaChannel(decoded->pixels)) {
                 MakeOpaque(decoded->pixels);
             } else {
-                for (size_t p = 0; p < decoded->pixels.size(); p += 4) {
-                    uint8_t alpha = decoded->pixels[p + 3];
-                    if (alpha != 255) {
-                        decoded->pixels[p] = decoded->pixels[p] * alpha / 255;
-                        decoded->pixels[p + 1] =
-                            decoded->pixels[p + 1] * alpha / 255;
-                        decoded->pixels[p + 2] =
-                            decoded->pixels[p + 2] * alpha / 255;
-                    }
-                }
+                PremultiplyAlpha(decoded->pixels);
             }
             succeeded = true;
         }
@@ -2598,8 +3037,38 @@ static bool DecodeIcon(HICON hIcon, DecodedIcon* decoded) {
     return succeeded;
 }
 
-// Materialize a XAML WriteableBitmap ImageSource on the UI thread from cached
-// BGRA pixels
+// Decode a Win32 HBITMAP (menu or shell factory) without double-premultiplying
+// ARGB32 pixels
+static bool DecodeMenuBitmap(HBITMAP hBitmap, DecodedIcon* decoded) {
+    if (!ReadBitmapPixels(hBitmap, decoded)) {
+        return false;
+    }
+
+    if (HasNoAlphaChannel(decoded->pixels)) {
+        MakeOpaque(decoded->pixels);
+        return true;
+    }
+
+    // Detect straight (unpremultiplied) alpha when any RGB channel exceeds its
+    // alpha byte
+    bool isStraightAlpha = false;
+    for (size_t p = 0; p < decoded->pixels.size(); p += 4) {
+        uint8_t a = decoded->pixels[p + 3];
+        if (decoded->pixels[p] > a || decoded->pixels[p + 1] > a ||
+            decoded->pixels[p + 2] > a) {
+            isStraightAlpha = true;
+            break;
+        }
+    }
+
+    if (isStraightAlpha) {
+        PremultiplyAlpha(decoded->pixels);
+    }
+    return true;
+}
+
+// Materialize a XAML WriteableBitmap ImageSource on the UI thread from BGRA
+// pixels
 static winrt::Microsoft::UI::Xaml::Media::ImageSource CreateImageSource(
     DecodedIcon const& decoded) try {
     if (decoded.empty()) {
@@ -2640,7 +3109,11 @@ static std::wstring ParseGlyphSetting(PCWSTR glyphSetting) {
 // Detect whether an icon setting string represents a file/shell path or
 // executable name
 static bool LooksLikeIconPath(std::wstring const& iconSetting) {
-    if (iconSetting.find(L'\\') != std::wstring::npos ||
+    if (iconSetting.empty()) {
+        return false;
+    }
+    if (iconSetting.front() == L'@' ||
+        iconSetting.find(L'\\') != std::wstring::npos ||
         iconSetting.find(L'/') != std::wstring::npos ||
         iconSetting.find(L':') != std::wstring::npos) {
         return true;
@@ -2653,35 +3126,143 @@ static bool LooksLikeIconPath(std::wstring const& iconSetting) {
     }
 
     return lower.ends_with(L".exe") || lower.ends_with(L".dll") ||
-           lower.ends_with(L".ico");
+           lower.ends_with(L".ico") || lower.ends_with(L".png") ||
+           lower.ends_with(L".jpg") || lower.ends_with(L".jpeg") ||
+           lower.ends_with(L".bmp") || lower.ends_with(L".svg");
 }
 
-// Load an HICON from an icon path with optional `,index` resource specifier
-static HICON LoadIconFromPath(std::wstring const& iconPath) {
-    std::wstring expanded = ExpandEnvVars(iconPath);
-    int iconIndex = 0;
+// Try creating a WinUI ImageIcon directly for raster/vector image files (.png,
+// .jpg, .bmp, .svg)
+static winrt::Microsoft::UI::Xaml::Controls::IconElement
+TryCreateDirectImageFileIcon(std::wstring const& rawPath) try {
+    std::wstring cleaned = TrimWhitespaceAndQuotes(rawPath);
+    if (!cleaned.empty() && cleaned.front() == L'@') {
+        cleaned = TrimWhitespaceAndQuotes(cleaned.substr(1));
+    }
+
+    std::wstring expanded = ExpandEnvVars(cleaned);
     size_t comma = expanded.rfind(L',');
     if (comma != std::wstring::npos && comma + 1 < expanded.size()) {
-        bool isNumber = true;
-        for (size_t i = comma + 1; i < expanded.size(); i++) {
-            WCHAR c = expanded[i];
-            if ((c < L'0' || c > L'9') && !(i == comma + 1 && c == L'-')) {
+        std::wstring idxPart =
+            TrimWhitespaceAndQuotes(expanded.substr(comma + 1));
+        bool isNumber = !idxPart.empty();
+        for (size_t i = 0; i < idxPart.size(); i++) {
+            WCHAR c = idxPart[i];
+            if ((c < L'0' || c > L'9') && !(i == 0 && c == L'-')) {
                 isNumber = false;
                 break;
             }
         }
         if (isNumber) {
-            iconIndex = _wtoi(expanded.c_str() + comma + 1);
+            expanded = TrimWhitespaceAndQuotes(expanded.substr(0, comma));
+        }
+    }
+    std::wstring lower = ToLower(expanded);
+    bool isSvg = lower.ends_with(L".svg");
+    bool isRaster = lower.ends_with(L".png") || lower.ends_with(L".jpg") ||
+                    lower.ends_with(L".jpeg") || lower.ends_with(L".bmp");
+    if (!isSvg && !isRaster) {
+        return nullptr;
+    }
+
+    if (!PathFileExistsW(expanded.c_str())) {
+        return nullptr;
+    }
+
+    std::vector<WCHAR> urlBuf(expanded.size() * 3 + 64, L'\0');
+    DWORD cchUrl = static_cast<DWORD>(urlBuf.size());
+    if (FAILED(
+            UrlCreateFromPathW(expanded.c_str(), urlBuf.data(), &cchUrl, 0))) {
+        return nullptr;
+    }
+
+    winrt::Windows::Foundation::Uri uri(urlBuf.data());
+    winrt::Microsoft::UI::Xaml::Controls::ImageIcon imageIcon;
+    if (isSvg) {
+        winrt::Microsoft::UI::Xaml::Media::Imaging::SvgImageSource svgSource(
+            uri);
+        imageIcon.Source(svgSource);
+    } else {
+        winrt::Microsoft::UI::Xaml::Media::Imaging::BitmapImage bmpImage(uri);
+        imageIcon.Source(bmpImage);
+    }
+    return imageIcon;
+} catch (...) {
+    return nullptr;
+}
+
+// Extract an icon by negative resource ID directly via LoadLibraryExW (fixes
+// ExtractIconExW -1 quirk)
+static HICON LoadIconByNegativeResourceId(std::wstring const& modulePath,
+                                          int negResourceId) {
+    if (negResourceId >= 0 || negResourceId == INT_MIN) {
+        return nullptr;
+    }
+    int resourceId = -negResourceId;
+    if (resourceId <= 0 || resourceId > 0xFFFF) {
+        return nullptr;
+    }
+
+    HMODULE hMod = LoadLibraryExW(
+        modulePath.c_str(), nullptr,
+        LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE);
+    if (!hMod) {
+        return nullptr;
+    }
+
+    HICON hIcon = static_cast<HICON>(
+        LoadImageW(hMod, MAKEINTRESOURCEW(static_cast<WORD>(resourceId)),
+                   IMAGE_ICON, 32, 32, LR_DEFAULTCOLOR));
+    FreeLibrary(hMod);
+    return hIcon;
+}
+
+// Load an HICON from a path with optional leading `@` and `,index` (supports
+// negative IDs)
+static HICON LoadIconFromPath(std::wstring const& iconPath) {
+    std::wstring cleaned = TrimWhitespaceAndQuotes(iconPath);
+    if (!cleaned.empty() && cleaned.front() == L'@') {
+        cleaned = TrimWhitespaceAndQuotes(cleaned.substr(1));
+    }
+
+    std::wstring expanded = ExpandEnvVars(cleaned);
+    int iconIndex = 0;
+    size_t comma = expanded.rfind(L',');
+    if (comma != std::wstring::npos && comma + 1 < expanded.size()) {
+        std::wstring idxPart =
+            TrimWhitespaceAndQuotes(expanded.substr(comma + 1));
+        bool isNumber = !idxPart.empty();
+        for (size_t i = 0; i < idxPart.size(); i++) {
+            WCHAR c = idxPart[i];
+            if ((c < L'0' || c > L'9') && !(i == 0 && c == L'-')) {
+                isNumber = false;
+                break;
+            }
+        }
+        if (isNumber) {
+            iconIndex = _wtoi(idxPart.c_str());
             expanded.resize(comma);
         }
     }
 
+    expanded = TrimWhitespaceAndQuotes(expanded);
     expanded = ResolveAppExecutionAlias(ResolveCommandPath(expanded));
 
-    HICON hIcon = nullptr;
-    if (ExtractIconExW(expanded.c_str(), iconIndex, &hIcon, nullptr, 1) &&
-        hIcon) {
-        return hIcon;
+    if (iconIndex < 0) {
+        if (HICON hResIcon =
+                LoadIconByNegativeResourceId(expanded, iconIndex)) {
+            return hResIcon;
+        }
+    }
+
+    // Avoid passing -1 to ExtractIconExW where it returns icon count instead of
+    // extracting
+    if (iconIndex != -1) {
+        HICON hIcon = nullptr;
+        if (ExtractIconExW(expanded.c_str(), iconIndex, &hIcon, nullptr, 1) &&
+            hIcon) {
+            return hIcon;
+        }
     }
 
     SHFILEINFOW fileInfo{};
@@ -2698,7 +3279,8 @@ static bool IsShellPath(std::wstring const& s) {
     return s.size() >= 6 && _wcsnicmp(s.c_str(), L"shell:", 6) == 0;
 }
 
-// Render UWP / Store `shell:AppsFolder\...` icons via IShellItemImageFactory
+// Render UWP / Store `shell:AppsFolder\...` icons with clean alpha
+// premultiplication
 static bool DecodeShellPathIcon(std::wstring const& path,
                                 DecodedIcon* decoded) {
     std::wstring expanded = ExpandEnvVars(path);
@@ -2725,11 +3307,8 @@ static bool DecodeShellPathIcon(std::wstring const& path,
         return false;
     }
 
-    bool succeeded = ReadBitmapPixels(hBitmap, decoded);
+    bool succeeded = DecodeMenuBitmap(hBitmap, decoded);
     DeleteObject(hBitmap);
-    if (succeeded && HasNoAlphaChannel(decoded->pixels)) {
-        MakeOpaque(decoded->pixels);
-    }
     return succeeded;
 }
 
@@ -2746,7 +3325,8 @@ static std::shared_ptr<DecodedIcon> ResolveIcon(std::wstring const& iconSetting,
     HICON hIcon = nullptr;
     if (isPath) {
         hIcon = LoadIconFromPath(iconSetting);
-    } else if (iconSetting.empty() && !command.empty()) {
+    } else if (iconSetting.empty() && !command.empty() &&
+               !IsShellClsidCommand(command) && !IsInternalCommand(command)) {
         hIcon = ExtractCommandIcon(command);
     }
 
@@ -2786,8 +3366,8 @@ static winrt::Microsoft::UI::Xaml::Controls::IconElement CreateGlyphIcon(
     return fontIcon;
 }
 
-// Determine whether dark mode is active using the XAML ActualTheme or
-// Personalize registry fallback
+// Determine whether dark mode is active using XAML ActualTheme or registry
+// fallback
 static bool IsDarkThemeActive(
     winrt::Microsoft::UI::Xaml::ElementTheme actualTheme =
         winrt::Microsoft::UI::Xaml::ElementTheme::Default) {
@@ -2831,8 +3411,8 @@ static std::wstring ResolveThemedIconString(
     return IsDarkThemeActive(theme) ? darkTheme : lightTheme;
 }
 
-// Attempt to build an ImageIcon or FontIcon for an item, returning nullptr if
-// neither resolves
+// Build an ImageIcon or FontIcon for an item, returning nullptr if neither
+// resolves
 static winrt::Microsoft::UI::Xaml::Controls::IconElement TryCreateIconElement(
     std::wstring const& iconSetting,
     std::wstring const& command,
@@ -2842,7 +3422,14 @@ static winrt::Microsoft::UI::Xaml::Controls::IconElement TryCreateIconElement(
 
     bool isPath =
         !effectiveSetting.empty() && LooksLikeIconPath(effectiveSetting);
-    if (isPath || effectiveSetting.empty()) {
+    if (isPath) {
+        if (auto directImg = TryCreateDirectImageFileIcon(effectiveSetting)) {
+            return directImg;
+        }
+    }
+
+    if (isPath || (effectiveSetting.empty() && !IsShellClsidCommand(command) &&
+                   !IsInternalCommand(command))) {
         if (auto source =
                 CreateImageSource(*GetIcon(effectiveSetting, command))) {
             winrt::Microsoft::UI::Xaml::Controls::ImageIcon imageIcon;
@@ -2861,8 +3448,8 @@ static winrt::Microsoft::UI::Xaml::Controls::IconElement TryCreateIconElement(
     return CreateGlyphIcon(glyph.c_str());
 }
 
-// Create an icon element for a toolbar button with fallback to a default Segoe
-// Fluent glyph
+// Create an icon element for a toolbar button with fallback to a default Fluent
+// glyph
 static winrt::Microsoft::UI::Xaml::Controls::IconElement MakeCommandButtonIcon(
     ActionItem const& item,
     winrt::Microsoft::UI::Xaml::ElementTheme theme) {
@@ -2881,12 +3468,756 @@ static winrt::Microsoft::UI::Xaml::Controls::IconElement MakeCommandButtonIcon(
         defaultGlyph = L"\uE9F9";
     } else if (IsCommandMatch(cmd, L"FolderOptions")) {
         defaultGlyph = L"\uE713";
+    } else if (IsShellClsidCommand(cmd)) {
+        defaultGlyph = L"\uE7B8";
     }
 
     if (auto icon = TryCreateIconElement(item.icon, item.command, theme)) {
         return icon;
     }
     return CreateGlyphIcon(defaultGlyph);
+}
+
+// ============================================================================
+// Standalone Native Shell Extension Host (IContextMenu & IExplorerCommand)
+// ============================================================================
+
+// Keeps COM shell extension state and HMENU alive safely on the UI STA thread
+// until closed
+struct HostedShellMenuSession {
+    HWND hExplorerWnd = nullptr;
+    std::wstring folderPath;
+    UniquePidl folderPidl;
+    winrt::com_ptr<IDataObject> dataObject;
+    winrt::com_ptr<IShellItemArray> shellItems;
+    winrt::com_ptr<IContextMenu> contextMenu;
+    winrt::com_ptr<IContextMenu2> contextMenu2;
+    winrt::com_ptr<IContextMenu3> contextMenu3;
+    HMENU hMenu = nullptr;
+    std::vector<winrt::com_ptr<IExplorerCommand>> explorerCommands;
+    std::vector<winrt::com_ptr<IObjectWithSite>> sitedObjects;
+    bool cleanedUp = false;
+
+    // Reset only the classic IContextMenu fields when falling back to
+    // IExplorerCommand
+    void ResetContextMenuState() {
+        if (hMenu) {
+            DestroyMenu(hMenu);
+            hMenu = nullptr;
+        }
+        contextMenu3 = nullptr;
+        contextMenu2 = nullptr;
+        contextMenu = nullptr;
+    }
+
+    // Release sites, destroy HMENU, and drop all COM interfaces
+    // deterministically
+    void Cleanup() {
+        if (cleanedUp) {
+            return;
+        }
+        cleanedUp = true;
+
+        for (auto& sited : sitedObjects) {
+            if (sited) {
+                try {
+                    sited->SetSite(nullptr);
+                } catch (...) {
+                }
+            }
+        }
+        sitedObjects.clear();
+        explorerCommands.clear();
+
+        ResetContextMenuState();
+        shellItems = nullptr;
+        dataObject = nullptr;
+        folderPidl.reset();
+    }
+
+    ~HostedShellMenuSession() { Cleanup(); }
+};
+
+// Verify that an HBITMAP from MENUITEMINFOW is a real GDI handle and not an
+// HBMMENU_* sentinel
+static bool IsRealMenuBitmap(HBITMAP hbmp) {
+    if (!hbmp) {
+        return false;
+    }
+    ULONG_PTR raw = reinterpret_cast<ULONG_PTR>(hbmp);
+    if (hbmp == HBMMENU_CALLBACK || raw <= 16) {
+        return false;
+    }
+    return true;
+}
+
+// Convert a wide filesystem path to ANSI for legacy shell extensions reading
+// lpDirectory
+static std::string WideToAnsi(std::wstring const& wide) {
+    if (wide.empty()) {
+        return {};
+    }
+    int len = WideCharToMultiByte(CP_ACP, 0, wide.c_str(),
+                                  static_cast<int>(wide.size()), nullptr, 0,
+                                  nullptr, nullptr);
+    if (len <= 0) {
+        return {};
+    }
+    std::string ansi(static_cast<size_t>(len), '\0');
+    WideCharToMultiByte(CP_ACP, 0, wide.c_str(), static_cast<int>(wide.size()),
+                        ansi.data(), len, nullptr, nullptr);
+    return ansi;
+}
+
+// Schedule IContextMenu::InvokeCommand on the UI STA thread after the flyout
+// finishes closing
+static void ScheduleContextMenuInvocation(
+    std::shared_ptr<HostedShellMenuSession> session,
+    UINT cmdId) {
+    if (!session || !session->contextMenu || cmdId < kShellMenuCmdFirst ||
+        g_unloading) {
+        return;
+    }
+
+    POINT pt{};
+    GetCursorPos(&pt);
+
+    auto invokeWork = [session = std::move(session), cmdId, pt]() {
+        UiCallScope scope;
+        if (g_unloading || !session || !session->contextMenu) {
+            return;
+        }
+
+        UINT cmdOffset = cmdId - kShellMenuCmdFirst;
+        std::string ansiDir = WideToAnsi(session->folderPath);
+        HWND invokeHwnd =
+            (session->hExplorerWnd && IsWindow(session->hExplorerWnd))
+                ? session->hExplorerWnd
+                : nullptr;
+
+        CMINVOKECOMMANDINFOEX ici{};
+        ici.cbSize = sizeof(ici);
+        ici.fMask = CMIC_MASK_UNICODE | CMIC_MASK_PTINVOKE;
+        ici.hwnd = invokeHwnd;
+        ici.lpVerb = MAKEINTRESOURCEA(cmdOffset);
+        ici.lpVerbW = MAKEINTRESOURCEW(cmdOffset);
+        ici.lpDirectory = ansiDir.empty() ? nullptr : ansiDir.c_str();
+        ici.lpDirectoryW =
+            session->folderPath.empty() ? nullptr : session->folderPath.c_str();
+        ici.nShow = SW_SHOWNORMAL;
+        ici.ptInvoke = pt;
+
+        HRESULT hr = session->contextMenu->InvokeCommand(
+            reinterpret_cast<CMINVOKECOMMANDINFO*>(&ici));
+        if (FAILED(hr) && hr != HRESULT_FROM_WIN32(ERROR_CANCELLED)) {
+            Wh_Log(L"IContextMenu::InvokeCommand failed for offset %u: %08X",
+                   cmdOffset, static_cast<unsigned int>(hr));
+        }
+    };
+
+    if (auto dispatcher = winrt::Microsoft::UI::Dispatching::DispatcherQueue::
+            GetForCurrentThread()) {
+        auto pending = std::make_shared<PendingDispatchScope>();
+        if (dispatcher.TryEnqueue([invokeWork = std::move(invokeWork),
+                                   pending]() mutable { invokeWork(); })) {
+            return;
+        }
+    }
+    invokeWork();
+}
+
+// Schedule IExplorerCommand::Invoke on the UI STA thread after the flyout
+// finishes closing
+static void ScheduleExplorerCommandInvocation(
+    std::shared_ptr<HostedShellMenuSession> session,
+    winrt::com_ptr<IExplorerCommand> command) {
+    if (!session || !command || g_unloading) {
+        return;
+    }
+
+    auto invokeWork = [session = std::move(session),
+                       command = std::move(command)]() {
+        UiCallScope scope;
+        if (g_unloading || !session || !command) {
+            return;
+        }
+
+        HRESULT hr = command->Invoke(session->shellItems.get(), nullptr);
+        if (FAILED(hr) && hr != HRESULT_FROM_WIN32(ERROR_CANCELLED)) {
+            Wh_Log(L"IExplorerCommand::Invoke failed: %08X",
+                   static_cast<unsigned int>(hr));
+        }
+    };
+
+    if (auto dispatcher = winrt::Microsoft::UI::Dispatching::DispatcherQueue::
+            GetForCurrentThread()) {
+        auto pending = std::make_shared<PendingDispatchScope>();
+        if (dispatcher.TryEnqueue([invokeWork = std::move(invokeWork),
+                                   pending]() mutable { invokeWork(); })) {
+            return;
+        }
+    }
+    invokeWork();
+}
+
+// Query IExplorerCommand::GetState with E_PENDING slow-retry and E_NOTIMPL
+// fallback
+static EXPCMDSTATE QueryExplorerCommandState(IExplorerCommand* cmd,
+                                             IShellItemArray* items) {
+    if (!cmd) {
+        return ECS_HIDDEN;
+    }
+    EXPCMDSTATE state = ECS_ENABLED;
+    HRESULT hr = cmd->GetState(items, FALSE, &state);
+    if (hr == E_PENDING) {
+        hr = cmd->GetState(items, TRUE, &state);
+    }
+    if (hr == E_NOTIMPL) {
+        return ECS_ENABLED;
+    }
+    if (FAILED(hr)) {
+        return ECS_HIDDEN;
+    }
+    return state;
+}
+
+// Notify IContextMenu2/3 of WM_INITMENUPOPUP so lazy submenus populate before
+// inspection
+static void InitializeNativeSubMenu(HostedShellMenuSession const& session,
+                                    HMENU hSubMenu,
+                                    UINT position) {
+    if (!hSubMenu) {
+        return;
+    }
+    if (session.contextMenu3) {
+        LRESULT lres = 0;
+        session.contextMenu3->HandleMenuMsg2(
+            WM_INITMENUPOPUP, reinterpret_cast<WPARAM>(hSubMenu),
+            MAKELPARAM(position, FALSE), &lres);
+    } else if (session.contextMenu2) {
+        session.contextMenu2->HandleMenuMsg(WM_INITMENUPOPUP,
+                                            reinterpret_cast<WPARAM>(hSubMenu),
+                                            MAKELPARAM(position, FALSE));
+    }
+}
+
+// Detect whether a root HMENU contains only a single cascading popup (e.g.
+// "WinRAR >") to unwrap
+static HMENU FindSingleUnwrappableSubMenu(HostedShellMenuSession const& session,
+                                          HMENU hRootMenu) {
+    int itemCount = GetMenuItemCount(hRootMenu);
+    if (itemCount <= 0) {
+        return nullptr;
+    }
+
+    HMENU candidate = nullptr;
+    UINT candidatePos = 0;
+    int nonSeparatorCount = 0;
+
+    for (int i = 0; i < itemCount; i++) {
+        MENUITEMINFOW mii{};
+        mii.cbSize = sizeof(mii);
+        mii.fMask = MIIM_FTYPE | MIIM_SUBMENU;
+        if (!GetMenuItemInfoW(hRootMenu, static_cast<UINT>(i), TRUE, &mii)) {
+            continue;
+        }
+        if (mii.fType & MFT_SEPARATOR) {
+            continue;
+        }
+        nonSeparatorCount++;
+        if (nonSeparatorCount > 1) {
+            return nullptr;
+        }
+        candidate = mii.hSubMenu;
+        candidatePos = static_cast<UINT>(i);
+    }
+
+    if (nonSeparatorCount == 1 && candidate) {
+        InitializeNativeSubMenu(session, candidate, candidatePos);
+        return candidate;
+    }
+    return nullptr;
+}
+
+// Read the full menu item text from an HMENU entry without fixed-buffer
+// truncation
+static std::wstring ReadNativeMenuItemText(HMENU hMenu, UINT pos) {
+    MENUITEMINFOW mii{};
+    mii.cbSize = sizeof(mii);
+    mii.fMask = MIIM_STRING;
+    mii.dwTypeData = nullptr;
+    if (!GetMenuItemInfoW(hMenu, pos, TRUE, &mii) || mii.cch == 0) {
+        return L"";
+    }
+
+    std::wstring text(mii.cch + 1, L'\0');
+    mii.cch = static_cast<UINT>(text.size());
+    mii.dwTypeData = text.data();
+    if (!GetMenuItemInfoW(hMenu, pos, TRUE, &mii)) {
+        return L"";
+    }
+    text.resize(mii.cch);
+    return StripMenuMnemonics(text);
+}
+
+// Build a WinUI ImageIcon from a real GDI HBITMAP attached to a native menu
+// entry
+static winrt::Microsoft::UI::Xaml::Controls::IconElement
+CreateIconFromMenuBitmap(HBITMAP hbmp) {
+    if (!IsRealMenuBitmap(hbmp)) {
+        return nullptr;
+    }
+    DecodedIcon decoded;
+    if (!DecodeMenuBitmap(hbmp, &decoded)) {
+        return nullptr;
+    }
+    if (auto source = CreateImageSource(decoded)) {
+        winrt::Microsoft::UI::Xaml::Controls::ImageIcon imageIcon;
+        imageIcon.Source(source);
+        return imageIcon;
+    }
+    return nullptr;
+}
+
+// Build a MenuFlyoutItem or ToggleMenuFlyoutItem for a leaf IExplorerCommand
+static winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItem
+CreateExplorerCommandLeafItem(
+    std::shared_ptr<HostedShellMenuSession> const& session,
+    winrt::com_ptr<IExplorerCommand> const& cmd,
+    std::wstring const& fullTitle,
+    EXPCMDSTATE state,
+    winrt::Microsoft::UI::Xaml::Controls::IconElement const& icon) {
+    std::wstring clampedTitle =
+        TruncateWithEllipsis(fullTitle, kMaxMenuItemLabelLength);
+    bool isDisabled = (state & ECS_DISABLED) != 0;
+    bool isChecked = (state & ECS_CHECKED) != 0;
+
+    winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItem menuItem{nullptr};
+    if (isChecked) {
+        winrt::Microsoft::UI::Xaml::Controls::ToggleMenuFlyoutItem toggleItem;
+        toggleItem.IsChecked(true);
+        menuItem = toggleItem;
+    } else {
+        menuItem = winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItem();
+    }
+
+    menuItem.Text(clampedTitle.c_str());
+    menuItem.IsEnabled(!isDisabled);
+    if (clampedTitle != fullTitle) {
+        winrt::Microsoft::UI::Xaml::Controls::ToolTipService::SetToolTip(
+            menuItem, winrt::box_value(winrt::hstring{fullTitle}));
+    }
+    if (icon) {
+        menuItem.Icon(icon);
+    }
+
+    session->explorerCommands.push_back(cmd);
+    TrackRevoker(
+        menuItem,
+        menuItem.Click(
+            winrt::auto_revoke,
+            [session, cmd](winrt::Windows::Foundation::IInspectable const&,
+                           winrt::Microsoft::UI::Xaml::RoutedEventArgs const&) {
+                UiCallScope scope;
+                if (!g_unloading) {
+                    ScheduleExplorerCommandInvocation(session, cmd);
+                }
+            }));
+
+    return menuItem;
+}
+
+// Convert a Win32 HMENU populated by IContextMenu recursively into WinUI
+// MenuFlyout items
+static size_t AppendNativeHMenuToFlyout(
+    HMENU hMenu,
+    std::shared_ptr<HostedShellMenuSession> const& session,
+    winrt::Windows::Foundation::Collections::IVector<
+        winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItemBase> const& target,
+    size_t depth,
+    size_t& totalAppended) {
+    if (!hMenu || depth >= kMaxMenuHierarchyDepth) {
+        return 0;
+    }
+
+    int itemCount = GetMenuItemCount(hMenu);
+    if (itemCount <= 0) {
+        return 0;
+    }
+
+    size_t addedHere = 0;
+    bool pendingSeparator = false;
+
+    for (int i = 0; i < itemCount && totalAppended < kMaxShellMenuItems; i++) {
+        UINT pos = static_cast<UINT>(i);
+        MENUITEMINFOW mii{};
+        mii.cbSize = sizeof(mii);
+        mii.fMask =
+            MIIM_FTYPE | MIIM_ID | MIIM_SUBMENU | MIIM_STATE | MIIM_BITMAP;
+        if (!GetMenuItemInfoW(hMenu, pos, TRUE, &mii)) {
+            continue;
+        }
+
+        if (mii.fType & MFT_SEPARATOR) {
+            if (addedHere > 0) {
+                pendingSeparator = true;
+            }
+            continue;
+        }
+
+        std::wstring fullText = ReadNativeMenuItemText(hMenu, pos);
+        if (fullText.empty()) {
+            continue;
+        }
+
+        std::wstring clampedText =
+            TruncateWithEllipsis(fullText, kMaxMenuItemLabelLength);
+        bool isDisabled = (mii.fState & (MFS_DISABLED | MFS_GRAYED)) != 0;
+        bool isChecked = (mii.fState & MFS_CHECKED) != 0;
+
+        if (mii.hSubMenu) {
+            InitializeNativeSubMenu(*session, mii.hSubMenu, pos);
+            winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutSubItem subMenu;
+            subMenu.Text(clampedText.c_str());
+            subMenu.IsEnabled(!isDisabled);
+            if (clampedText != fullText) {
+                winrt::Microsoft::UI::Xaml::Controls::ToolTipService::
+                    SetToolTip(subMenu,
+                               winrt::box_value(winrt::hstring{fullText}));
+            }
+            if (auto icon = CreateIconFromMenuBitmap(mii.hbmpItem)) {
+                subMenu.Icon(icon);
+            }
+
+            size_t childCount = AppendNativeHMenuToFlyout(
+                mii.hSubMenu, session, subMenu.Items(), depth + 1,
+                totalAppended);
+            if (childCount == 0) {
+                continue;
+            }
+
+            if (pendingSeparator) {
+                target.Append(winrt::Microsoft::UI::Xaml::Controls::
+                                  MenuFlyoutSeparator());
+                pendingSeparator = false;
+            }
+            target.Append(subMenu);
+            addedHere++;
+            totalAppended++;
+            continue;
+        }
+
+        if (mii.wID < kShellMenuCmdFirst || mii.wID > kShellMenuCmdLast) {
+            continue;
+        }
+
+        if (pendingSeparator) {
+            target.Append(
+                winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutSeparator());
+            pendingSeparator = false;
+        }
+
+        winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItem menuItem{nullptr};
+        if (isChecked) {
+            winrt::Microsoft::UI::Xaml::Controls::ToggleMenuFlyoutItem
+                toggleItem;
+            toggleItem.IsChecked(true);
+            menuItem = toggleItem;
+        } else {
+            menuItem = winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItem();
+        }
+
+        menuItem.Text(clampedText.c_str());
+        menuItem.IsEnabled(!isDisabled);
+        if (clampedText != fullText) {
+            winrt::Microsoft::UI::Xaml::Controls::ToolTipService::SetToolTip(
+                menuItem, winrt::box_value(winrt::hstring{fullText}));
+        }
+        if (auto icon = CreateIconFromMenuBitmap(mii.hbmpItem)) {
+            menuItem.Icon(icon);
+        }
+
+        UINT cmdId = mii.wID;
+        TrackRevoker(
+            menuItem,
+            menuItem.Click(
+                winrt::auto_revoke,
+                [session, cmdId](
+                    winrt::Windows::Foundation::IInspectable const&,
+                    winrt::Microsoft::UI::Xaml::RoutedEventArgs const&) {
+                    UiCallScope scope;
+                    if (!g_unloading) {
+                        ScheduleContextMenuInvocation(session, cmdId);
+                    }
+                }));
+
+        target.Append(menuItem);
+        addedHere++;
+        totalAppended++;
+    }
+
+    return addedHere;
+}
+
+// Convert a Windows 11 IExplorerCommand enumerator recursively into WinUI
+// MenuFlyout items
+static size_t AppendExplorerCommandsToFlyout(
+    IEnumExplorerCommand* enumerator,
+    std::shared_ptr<HostedShellMenuSession> const& session,
+    winrt::Windows::Foundation::Collections::IVector<
+        winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItemBase> const& target,
+    winrt::Microsoft::UI::Xaml::ElementTheme theme,
+    size_t depth,
+    size_t& totalAppended) {
+    if (!enumerator || !session || depth >= kMaxMenuHierarchyDepth) {
+        return 0;
+    }
+
+    size_t addedHere = 0;
+    bool pendingSeparator = false;
+
+    while (totalAppended < kMaxShellMenuItems) {
+        winrt::com_ptr<IExplorerCommand> cmd;
+        ULONG fetched = 0;
+        HRESULT hr = enumerator->Next(1, cmd.put(), &fetched);
+        if (FAILED(hr) || fetched == 0 || !cmd) {
+            break;
+        }
+
+        EXPCMDFLAGS flags = ECF_DEFAULT;
+        cmd->GetFlags(&flags);
+        if (flags & ECF_ISSEPARATOR) {
+            if (addedHere > 0) {
+                pendingSeparator = true;
+            }
+            continue;
+        }
+
+        EXPCMDSTATE state =
+            QueryExplorerCommandState(cmd.get(), session->shellItems.get());
+        if (state & ECS_HIDDEN) {
+            continue;
+        }
+
+        PWSTR rawTitle = nullptr;
+        std::wstring fullTitle;
+        if (SUCCEEDED(cmd->GetTitle(session->shellItems.get(), &rawTitle)) &&
+            rawTitle) {
+            fullTitle = StripMenuMnemonics(rawTitle);
+            CoTaskMemFree(rawTitle);
+        }
+        if (fullTitle.empty()) {
+            continue;
+        }
+
+        winrt::Microsoft::UI::Xaml::Controls::IconElement icon{nullptr};
+        PWSTR rawIcon = nullptr;
+        if (SUCCEEDED(cmd->GetIcon(session->shellItems.get(), &rawIcon)) &&
+            rawIcon) {
+            icon = TryCreateIconElement(rawIcon, L"", theme);
+            CoTaskMemFree(rawIcon);
+        }
+
+        winrt::com_ptr<IEnumExplorerCommand> subEnum;
+        if ((flags & ECF_HASSUBCOMMANDS) &&
+            SUCCEEDED(cmd->EnumSubCommands(subEnum.put())) && subEnum) {
+            std::wstring clampedTitle =
+                TruncateWithEllipsis(fullTitle, kMaxMenuItemLabelLength);
+            winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutSubItem subMenu;
+            subMenu.Text(clampedTitle.c_str());
+            subMenu.IsEnabled((state & ECS_DISABLED) == 0);
+            if (clampedTitle != fullTitle) {
+                winrt::Microsoft::UI::Xaml::Controls::ToolTipService::
+                    SetToolTip(subMenu,
+                               winrt::box_value(winrt::hstring{fullTitle}));
+            }
+            if (icon) {
+                subMenu.Icon(icon);
+            }
+
+            size_t childCount = AppendExplorerCommandsToFlyout(
+                subEnum.get(), session, subMenu.Items(), theme, depth + 1,
+                totalAppended);
+            if (childCount == 0) {
+                continue;
+            }
+
+            if (pendingSeparator) {
+                target.Append(winrt::Microsoft::UI::Xaml::Controls::
+                                  MenuFlyoutSeparator());
+                pendingSeparator = false;
+            }
+            session->explorerCommands.push_back(cmd);
+            target.Append(subMenu);
+            addedHere++;
+            totalAppended++;
+            continue;
+        }
+
+        if (pendingSeparator) {
+            target.Append(
+                winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutSeparator());
+            pendingSeparator = false;
+        }
+
+        target.Append(CreateExplorerCommandLeafItem(session, cmd, fullTitle,
+                                                    state, icon));
+        addedHere++;
+        totalAppended++;
+    }
+
+    return addedHere;
+}
+
+// Instantiate a standalone shell CLSID (IContextMenu or IExplorerCommand) and
+// populate a flyout
+static std::shared_ptr<HostedShellMenuSession> PopulateHostedShellMenu(
+    CLSID const& clsid,
+    HWND hExplorerWnd,
+    IShellView* pShellView,
+    winrt::Windows::Foundation::Collections::IVector<
+        winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItemBase> const& target,
+    winrt::Microsoft::UI::Xaml::ElementTheme theme,
+    size_t* outAppendedCount) {
+    if (outAppendedCount) {
+        *outAppendedCount = 0;
+    }
+    if (!pShellView || g_unloading) {
+        return nullptr;
+    }
+
+    ShellSelectionSnapshot snap =
+        CaptureShellSelectionSnapshot(hExplorerWnd, pShellView);
+    if (!snap.hasSelection && !snap.folderPidl) {
+        return nullptr;
+    }
+
+    winrt::com_ptr<IUnknown> handler;
+    HRESULT hr = CoCreateInstance(clsid, nullptr,
+                                  CLSCTX_INPROC_SERVER | CLSCTX_LOCAL_SERVER,
+                                  IID_PPV_ARGS(handler.put()));
+    if (FAILED(hr) || !handler) {
+        Wh_Log(L"CoCreateInstance failed for shell CLSID: %08X",
+               static_cast<unsigned int>(hr));
+        return nullptr;
+    }
+
+    auto session = std::make_shared<HostedShellMenuSession>();
+    session->hExplorerWnd = hExplorerWnd;
+    session->folderPath = std::move(snap.folderPath);
+    session->folderPidl = std::move(snap.folderPidl);
+    session->dataObject = std::move(snap.dataObject);
+    session->shellItems = std::move(snap.shellItems);
+
+    if (auto objWithSite = handler.try_as<IObjectWithSite>()) {
+        if (SUCCEEDED(objWithSite->SetSite(pShellView))) {
+            session->sitedObjects.push_back(objWithSite);
+        }
+    }
+
+    // Path A: Classic IShellExtInit + IContextMenu handler (WinRAR, 7-Zip,
+    // TeraCopy, etc.)
+    auto extInit = handler.try_as<IShellExtInit>();
+    auto contextMenu = handler.try_as<IContextMenu>();
+    bool canInitContextMenu =
+        !snap.hasSelection || (session->dataObject != nullptr);
+    if (extInit && contextMenu && canInitContextMenu) {
+        HRESULT initHr = extInit->Initialize(
+            session->folderPidl.ptr,
+            snap.hasSelection ? session->dataObject.get() : nullptr, nullptr);
+        if (SUCCEEDED(initHr)) {
+            session->contextMenu = contextMenu;
+            session->contextMenu2 = contextMenu.try_as<IContextMenu2>();
+            session->contextMenu3 = contextMenu.try_as<IContextMenu3>();
+            session->hMenu = CreatePopupMenu();
+
+            if (session->hMenu) {
+                HRESULT qcmHr = session->contextMenu->QueryContextMenu(
+                    session->hMenu, 0, kShellMenuCmdFirst, kShellMenuCmdLast,
+                    CMF_NORMAL | CMF_EXPLORE);
+                // Inspect actual HMENU count so non-strict handlers returning
+                // S_OK (0) still work
+                if (SUCCEEDED(qcmHr) && GetMenuItemCount(session->hMenu) > 0) {
+                    HMENU menuToWalk = session->hMenu;
+                    if (HMENU unwrapped = FindSingleUnwrappableSubMenu(
+                            *session, session->hMenu)) {
+                        menuToWalk = unwrapped;
+                    }
+
+                    size_t totalAppended = 0;
+                    AppendNativeHMenuToFlyout(menuToWalk, session, target, 0,
+                                              totalAppended);
+                    if (outAppendedCount) {
+                        *outAppendedCount = totalAppended;
+                    }
+                    if (totalAppended > 0) {
+                        return session;
+                    }
+                }
+            }
+        }
+        // Release Path A handles cleanly before attempting Path B on
+        // dual-interface handlers
+        session->ResetContextMenuState();
+    }
+
+    // Path B: Modern Windows 11 IExplorerCommand handler (NanaZip, Terminal,
+    // PowerToys, etc.)
+    if (auto expCmd = handler.try_as<IExplorerCommand>()) {
+        EXPCMDSTATE rootState =
+            QueryExplorerCommandState(expCmd.get(), session->shellItems.get());
+        if (!(rootState & ECS_HIDDEN)) {
+            EXPCMDFLAGS rootFlags = ECF_DEFAULT;
+            expCmd->GetFlags(&rootFlags);
+
+            winrt::com_ptr<IEnumExplorerCommand> subEnum;
+            if ((rootFlags & ECF_HASSUBCOMMANDS) &&
+                SUCCEEDED(expCmd->EnumSubCommands(subEnum.put())) && subEnum) {
+                session->explorerCommands.push_back(expCmd);
+                size_t totalAppended = 0;
+                AppendExplorerCommandsToFlyout(subEnum.get(), session, target,
+                                               theme, 0, totalAppended);
+                if (outAppendedCount) {
+                    *outAppendedCount = totalAppended;
+                }
+                if (totalAppended > 0) {
+                    return session;
+                }
+            } else {
+                // Single root command without sub-items: render directly with
+                // tooltip and check state
+                PWSTR rawTitle = nullptr;
+                std::wstring fullTitle;
+                if (SUCCEEDED(expCmd->GetTitle(session->shellItems.get(),
+                                               &rawTitle)) &&
+                    rawTitle) {
+                    fullTitle = StripMenuMnemonics(rawTitle);
+                    CoTaskMemFree(rawTitle);
+                }
+                if (!fullTitle.empty()) {
+                    winrt::Microsoft::UI::Xaml::Controls::IconElement icon{
+                        nullptr};
+                    PWSTR rawIcon = nullptr;
+                    if (SUCCEEDED(expCmd->GetIcon(session->shellItems.get(),
+                                                  &rawIcon)) &&
+                        rawIcon) {
+                        icon = TryCreateIconElement(rawIcon, L"", theme);
+                        CoTaskMemFree(rawIcon);
+                    }
+
+                    target.Append(CreateExplorerCommandLeafItem(
+                        session, expCmd, fullTitle, rootState, icon));
+                    if (outAppendedCount) {
+                        *outAppendedCount = 1;
+                    }
+                    return session;
+                }
+            }
+        }
+    }
+
+    session->Cleanup();
+    return nullptr;
 }
 
 // ============================================================================
@@ -2904,8 +4235,8 @@ static void QueueCommandBarUpdate(
 // System Default Buttons Visibility & Custom Label Overrides
 // ============================================================================
 
-// Tracked state for built-in Explorer UIElements so visibility, identity, and
-// labels restore cleanly on unload
+// Tracked state for built-in Explorer UIElements so visibility and labels
+// restore cleanly
 struct ManagedElement {
     winrt::weak_ref<winrt::Microsoft::UI::Xaml::UIElement> element;
     int identifiedIndex = -1;
@@ -2936,7 +4267,6 @@ struct ManagedElement {
 };
 
 // Categories of built-in command bar elements managed by hideDefaultButtons
-// settings
 enum class ManagedKind {
     Button,
     SeparatorAfter,
@@ -3050,8 +4380,7 @@ static std::wstring GetAutomationId(
     }
 }
 
-// Identify which kDefaultButtons index a built-in Explorer AppBarButton
-// corresponds to, caching the result so custom labels never erase identity
+// Identify which kDefaultButtons index a built-in Explorer AppBarButton matches
 static int IdentifyDefaultButton(
     winrt::Microsoft::UI::Xaml::Controls::AppBarButton const& button) {
     if (auto* managed = FindManagedElement(button);
@@ -3157,8 +4486,8 @@ static int IdentifyDefaultButton(
     return -1;
 }
 
-// Apply user-configured text label overrides to built-in Explorer buttons and
-// track all 3 property tokens
+// Apply user-configured text label overrides to built-in Explorer buttons
+// safely
 static void ApplyCustomLabel(
     winrt::Microsoft::UI::Xaml::Controls::AppBarButton const& button,
     int defaultButtonIndex) {
@@ -3181,7 +4510,7 @@ static void ApplyCustomLabel(
     entry.hasIdentifiedIndex = true;
 
     // Save original label, automation name, label position, and compact state
-    // once before overriding
+    // once
     if (!entry.hasOriginalLabel) {
         winrt::hstring currentLabel = button.Label();
         if (currentLabel != overrideLabel) {
@@ -3203,8 +4532,8 @@ static void ApplyCustomLabel(
         entry.hasOriginalIsCompact = true;
     }
 
-    // Register all three DependencyProperty callbacks with UiCallScope and
-    // store every token for clean unload
+    // Track all three DependencyProperty callbacks for deterministic cleanup on
+    // unload
     if (!entry.watchedLabel) {
         entry.labelToken = button.RegisterPropertyChangedCallback(
             winrt::Microsoft::UI::Xaml::Controls::AppBarButton::LabelProperty(),
@@ -3317,8 +4646,7 @@ static winrt::Microsoft::UI::Xaml::Visibility EffectiveVisibility(
 
 static bool ShouldHide(ManagedTarget const& target);
 
-// Determine whether all built-in buttons following a group separator are
-// currently hidden
+// Determine whether all built-in buttons following a group separator are hidden
 static bool IsGroupHidden(
     std::shared_ptr<std::vector<GroupMember>> const& group) {
     if (!group || group->empty()) {
@@ -3342,8 +4670,8 @@ static bool IsGroupHidden(
     return true;
 }
 
-// Evaluate whether a built-in button, separator, or overflow element should be
-// collapsed
+// Evaluate whether a built-in button, separator, or overflow element should
+// collapse
 static bool ShouldHide(ManagedTarget const& target) {
     if (target.kind == ManagedKind::GroupSeparator) {
         return IsGroupHidden(target.group);
@@ -3363,8 +4691,7 @@ static bool ShouldHide(ManagedTarget const& target) {
     return false;
 }
 
-// Mutate a UIElement's Visibility while suppressing self-triggered visibility
-// property callbacks
+// Mutate a UIElement's Visibility while suppressing self-triggered callbacks
 static void SetVisibilityInternal(
     winrt::Microsoft::UI::Xaml::UIElement const& element,
     winrt::Microsoft::UI::Xaml::Visibility visibility) {
@@ -3377,8 +4704,8 @@ static void SetVisibilityInternal(
     g_settingVisibilityDepth--;
 }
 
-// Subscribe to VisibilityProperty changes so Explorer cannot un-hide buttons
-// suppressed by user settings
+// Subscribe to VisibilityProperty changes so Explorer cannot un-hide suppressed
+// buttons
 static void WatchVisibility(
     winrt::Microsoft::UI::Xaml::UIElement const& element,
     ManagedTarget const& target,
@@ -3451,11 +4778,15 @@ static void SetManagedVisibility(
                      : original);
 }
 
-// Recursively locate a named child FrameworkElement inside a CommandBar's XAML
-// template
+// Recursively locate a named child FrameworkElement inside a CommandBar
+// template (depth-capped)
 static winrt::Microsoft::UI::Xaml::FrameworkElement FindDescendantByName(
     winrt::Microsoft::UI::Xaml::DependencyObject const& root,
-    std::wstring_view name) {
+    std::wstring_view name,
+    int depth = 0) try {
+    if (!root || depth > 64) {
+        return nullptr;
+    }
     int count =
         winrt::Microsoft::UI::Xaml::Media::VisualTreeHelper::GetChildrenCount(
             root);
@@ -3468,15 +4799,17 @@ static winrt::Microsoft::UI::Xaml::FrameworkElement FindDescendantByName(
             element && element.Name() == name) {
             return element;
         }
-        if (auto found = FindDescendantByName(child, name)) {
+        if (auto found = FindDescendantByName(child, name, depth + 1)) {
             return found;
         }
     }
     return nullptr;
+} catch (...) {
+    return nullptr;
 }
 
-// Scan a CommandBar's PrimaryCommands to enforce built-in button hiding,
-// separator hiding, and custom labels
+// Scan PrimaryCommands to enforce built-in button hiding, separators, and
+// custom labels
 static void ApplyDefaultButtonVisibility(
     winrt::Microsoft::UI::Xaml::Controls::CommandBar const& commandBar,
     bool forceShow = false) {
@@ -3609,7 +4942,15 @@ static void ApplyDefaultButtonVisibility(
             auto button =
                 entry.command
                     .as<winrt::Microsoft::UI::Xaml::Controls::AppBarButton>();
-            setVisibility(button, {ManagedKind::Button, kDetailsButtonIndex});
+            if (forceShow) {
+                if (auto* managed = FindManagedElement(button);
+                    managed && managed->hasOriginalVisibility) {
+                    SetVisibilityInternal(button, managed->originalVisibility);
+                }
+            } else if (ShouldHide({ManagedKind::Button, kDetailsButtonIndex})) {
+                setVisibility(button,
+                              {ManagedKind::Button, kDetailsButtonIndex});
+            }
             if (!forceShow) {
                 ApplyCustomLabel(button, kDetailsButtonIndex);
             }
@@ -3663,7 +5004,7 @@ static void ApplyDefaultButtonVisibility(
 }
 
 // Unregister all DependencyProperty callbacks and restore modified system
-// labels/states on current thread
+// labels on thread
 static void UnwatchManagedElementsForCurrentThread() {
     for (auto& entry : g_managedElements) {
         auto element = entry.element.get();
@@ -3762,7 +5103,7 @@ static void ForgetManagedElementsForCurrentThread() {
 }
 
 // ============================================================================
-// Custom Toolbar Buttons, Dropdown Menus & Dynamic Selection Coordination
+// Custom Toolbar Buttons, Dynamic Dropdown Menus & Shell-Hosted Flyouts
 // ============================================================================
 
 // Check whether a CommandBar element was created by this mod
@@ -3788,6 +5129,12 @@ static bool HasOurElements(
     return false;
 }
 
+// Determine whether an ActionItem should render as a dropdown menu button
+static bool IsDropdownMenuItem(ActionItem const& item) {
+    return (item.isMenu && !item.subItems.empty()) ||
+           IsShellClsidCommand(item.command);
+}
+
 // Timer entry managing delayed hover-open flyout activation on dropdown buttons
 struct HoverTimerEntry {
     winrt::weak_ref<winrt::Microsoft::UI::Xaml::Controls::AppBarButton> button;
@@ -3810,7 +5157,7 @@ static void ReleaseHoverTimer(HoverTimerEntry const& entry) {
     }
 }
 
-// Record a hover DispatcherTimer while cleaning up timers for destroyed buttons
+// Record a hover DispatcherTimer while pruning timers for destroyed buttons
 static void TrackHoverTimer(
     winrt::Microsoft::UI::Xaml::Controls::AppBarButton const& button,
     winrt::Microsoft::UI::Xaml::DispatcherTimer const& timer,
@@ -3835,8 +5182,7 @@ static void StopHoverTimersForCurrentThread() {
     }
 }
 
-// Attach unload-safe pointer hover handlers to automatically open a menu
-// button's flyout
+// Attach unload-safe pointer hover handlers to automatically open a menu flyout
 static void SetUpOpenOnHover(
     winrt::Microsoft::UI::Xaml::Controls::AppBarButton const& button,
     int hoverDelayMs,
@@ -3900,8 +5246,7 @@ static void SetUpOpenOnHover(
     TrackRevoker(button, button.PointerCanceled(winrt::auto_revoke, stopTimer));
 }
 
-// Create a weak-referenced callback that opens an AppBarButton's Flyout if not
-// already open
+// Create a weak-referenced callback that opens an AppBarButton's Flyout once
 static std::function<void()> MakeShowFlyoutAction(
     winrt::Microsoft::UI::Xaml::Controls::AppBarButton const& button) {
     return [weakButton = winrt::make_weak(button)]() {
@@ -3916,8 +5261,7 @@ static std::function<void()> MakeShowFlyoutAction(
     };
 }
 
-// Instantiate a tagged AppBarButton with tooltip, icon, and label visibility
-// configuration
+// Instantiate a tagged AppBarButton with tooltip, icon, and label configuration
 static winrt::Microsoft::UI::Xaml::Controls::AppBarButton CreateBareButton(
     int index,
     std::wstring const& tooltip,
@@ -3984,43 +5328,107 @@ static winrt::Microsoft::UI::Xaml::Controls::AppBarButton CreateActionButton(
     return button;
 }
 
-static void AppendMenuEntries(
+// Runtime context passed while populating nested WinUI MenuFlyout hierarchies
+struct MenuBuildContext {
+    HWND hExplorerWnd = nullptr;
+    IShellView* shellView = nullptr;
+    winrt::weak_ref<winrt::Microsoft::UI::Xaml::Controls::AppBarButton>
+        weakButton;
+    winrt::Microsoft::UI::Xaml::ElementTheme theme =
+        winrt::Microsoft::UI::Xaml::ElementTheme::Default;
+    std::shared_ptr<std::vector<std::shared_ptr<HostedShellMenuSession>>>
+        activeSessions;
+};
+
+static size_t AppendMenuEntries(
     std::vector<ActionItem> const& items,
     winrt::Windows::Foundation::Collections::IVector<
         winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItemBase> const& target,
-    winrt::weak_ref<winrt::Microsoft::UI::Xaml::Controls::AppBarButton> const&
-        weakButton,
-    winrt::Microsoft::UI::Xaml::ElementTheme theme);
+    MenuBuildContext const& buildCtx);
 
-// Build a MenuFlyoutItem or nested MenuFlyoutSubItem for a dropdown menu entry
+// Build a MenuFlyoutItem or MenuFlyoutSubItem (supporting nested shell:clsid
+// submenus)
 static winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItemBase CreateMenuEntry(
     ActionItem const& item,
-    winrt::weak_ref<winrt::Microsoft::UI::Xaml::Controls::AppBarButton> const&
-        weakButton,
-    winrt::Microsoft::UI::Xaml::ElementTheme theme) {
-    std::wstring displayLabel = item.GetDisplayLabel();
+    MenuBuildContext const& buildCtx) {
+    std::wstring fullLabel = item.GetDisplayLabel();
+    std::wstring displayLabel =
+        TruncateWithEllipsis(fullLabel, kMaxMenuItemLabelLength);
 
-    if (item.isMenu && !item.subItems.empty()) {
+    CLSID shellClsid{};
+    bool hasShellHost = TryExtractShellClsid(item.command, &shellClsid);
+
+    if (hasShellHost || (item.isMenu && !item.subItems.empty())) {
         winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutSubItem subMenu;
         subMenu.Text(displayLabel.c_str());
+        subMenu.IsEnabled(item.isEnabled);
+        if (displayLabel != fullLabel) {
+            winrt::Microsoft::UI::Xaml::Controls::ToolTipService::SetToolTip(
+                subMenu, winrt::box_value(winrt::hstring{fullLabel}));
+        }
         if (!item.hideIcon) {
-            if (auto icon =
-                    TryCreateIconElement(item.icon, item.command, theme)) {
+            if (auto icon = TryCreateIconElement(item.icon, item.command,
+                                                 buildCtx.theme)) {
                 subMenu.Icon(icon);
             }
         }
-        AppendMenuEntries(item.subItems, subMenu.Items(), weakButton, theme);
+
+        size_t nativeCount = 0;
+        if (hasShellHost && item.isEnabled && buildCtx.shellView) {
+            if (auto session = PopulateHostedShellMenu(
+                    shellClsid, buildCtx.hExplorerWnd, buildCtx.shellView,
+                    subMenu.Items(), buildCtx.theme, &nativeCount)) {
+                if (buildCtx.activeSessions) {
+                    buildCtx.activeSessions->push_back(std::move(session));
+                }
+            }
+        }
+
+        if (!item.subItems.empty()) {
+            if (nativeCount > 0) {
+                subMenu.Items().Append(winrt::Microsoft::UI::Xaml::Controls::
+                                           MenuFlyoutSeparator());
+            }
+            size_t staticCount =
+                AppendMenuEntries(item.subItems, subMenu.Items(), buildCtx);
+            if (staticCount == 0 && nativeCount > 0 &&
+                subMenu.Items().Size() > 0) {
+                // Remove trailing separator if nested static entries produced
+                // nothing
+                if (subMenu.Items()
+                        .GetAt(subMenu.Items().Size() - 1)
+                        .try_as<winrt::Microsoft::UI::Xaml::Controls::
+                                    MenuFlyoutSeparator>()) {
+                    subMenu.Items().RemoveAtEnd();
+                }
+            }
+        }
+
+        if (subMenu.Items().Size() == 0) {
+            // Preserve disabled submenu when disabledInsteadOfHidden is active
+            if (!item.isEnabled) {
+                return subMenu;
+            }
+            return nullptr;
+        }
         return subMenu;
     }
 
     winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItem menuItem;
     menuItem.Text(displayLabel.c_str());
+    menuItem.IsEnabled(item.isEnabled);
+    if (displayLabel != fullLabel) {
+        winrt::Microsoft::UI::Xaml::Controls::ToolTipService::SetToolTip(
+            menuItem, winrt::box_value(winrt::hstring{fullLabel}));
+    }
     if (!item.hideIcon) {
-        if (auto icon = TryCreateIconElement(item.icon, item.command, theme)) {
+        if (auto icon =
+                TryCreateIconElement(item.icon, item.command, buildCtx.theme)) {
             menuItem.Icon(icon);
         }
     }
 
+    auto weakButton = buildCtx.weakButton;
     TrackRevoker(
         menuItem,
         menuItem.Click(winrt::auto_revoke,
@@ -4039,58 +5447,130 @@ static winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItemBase CreateMenuEntry(
     return menuItem;
 }
 
-// Populate a MenuFlyout vector with items and optional surrounding horizontal
-// separators
-static void AppendMenuEntries(
+// Populate a MenuFlyout vector while deduplicating leading, trailing, and
+// double separators
+static size_t AppendMenuEntries(
     std::vector<ActionItem> const& items,
     winrt::Windows::Foundation::Collections::IVector<
         winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItemBase> const& target,
-    winrt::weak_ref<winrt::Microsoft::UI::Xaml::Controls::AppBarButton> const&
-        weakButton,
-    winrt::Microsoft::UI::Xaml::ElementTheme theme) {
+    MenuBuildContext const& buildCtx) {
+    size_t appendedCount = 0;
+    bool pendingSeparator = false;
+
+    auto hasPriorNonSeparator = [&]() -> bool {
+        uint32_t sz = target.Size();
+        if (sz == 0) {
+            return false;
+        }
+        return !target.GetAt(sz - 1)
+                    .try_as<winrt::Microsoft::UI::Xaml::Controls::
+                                MenuFlyoutSeparator>();
+    };
+
     for (auto const& item : items) {
-        if (item.separatorBefore) {
+        if (item.separatorBefore &&
+            (appendedCount > 0 || hasPriorNonSeparator())) {
+            pendingSeparator = true;
+        }
+
+        auto entry = CreateMenuEntry(item, buildCtx);
+        if (!entry) {
+            continue;
+        }
+
+        if (pendingSeparator && hasPriorNonSeparator()) {
             target.Append(
                 winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutSeparator());
         }
-        target.Append(CreateMenuEntry(item, weakButton, theme));
+        pendingSeparator = false;
+
+        target.Append(entry);
+        appendedCount++;
+
         if (item.separatorAfter) {
-            target.Append(
-                winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutSeparator());
+            pendingSeparator = true;
         }
     }
+
+    return appendedCount;
 }
 
-// Check recursively whether any item in a menu subtree embeds `%` label tokens
-static bool SubTreeHasTokens(std::vector<ActionItem> const& items) {
+// Check recursively whether any item in a menu tree uses tokens, filters, or
+// shell:clsid hosting
+static bool SubTreeNeedsDynamicRefresh(std::vector<ActionItem> const& items) {
     for (const auto& sub : items) {
+        std::wstring trimmedFilter =
+            TrimWhitespaceAndQuotes(sub.matchExtensions);
         if (sub.GetDisplayLabel().find(L'%') != std::wstring::npos ||
-            SubTreeHasTokens(sub.subItems)) {
+            (!trimmedFilter.empty() && trimmedFilter != L"*") ||
+            IsShellClsidCommand(sub.command) ||
+            SubTreeNeedsDynamicRefresh(sub.subItems)) {
             return true;
         }
     }
     return false;
 }
 
-// Resolve dynamic label tokens and clamp lengths recursively across an entire
-// menu subtree prior to flyout display
-static void ResolveSubTreeLabels(std::vector<ActionItem>& items,
-                                 ExplorerContext const& ctx) {
-    for (auto& entry : items) {
-        std::wstring label = entry.GetDisplayLabel();
-        std::wstring resolved = (label.find(L'%') != std::wstring::npos)
-                                    ? ResolveLabelTokens(label, ctx)
-                                    : label;
-        entry.labelText =
-            TruncateWithEllipsis(resolved, kMaxMenuItemLabelLength);
-        if (!entry.subItems.empty()) {
-            ResolveSubTreeLabels(entry.subItems, ctx);
+// Filter sub-items by matchExtensions and resolve live label tokens prior to
+// flyout open
+static std::vector<ActionItem> FilterAndResolveSubTree(
+    std::vector<ActionItem> const& items,
+    ExplorerContext const& ctx,
+    SelectionSummary const& summary,
+    bool disabledInsteadOfHidden) {
+    std::vector<ActionItem> result;
+    result.reserve(items.size());
+
+    for (const auto& entry : items) {
+        bool matches =
+            ItemMatchesExtensionFilter(entry.matchExtensions, summary);
+        if (!matches && !disabledInsteadOfHidden) {
+            continue;
         }
+
+        ActionItem resolved = entry;
+        resolved.isEnabled = matches;
+
+        std::wstring rawLabel = entry.GetDisplayLabel();
+        if (rawLabel.find(L'%') != std::wstring::npos) {
+            resolved.labelText = ResolveLabelTokens(rawLabel, ctx);
+        }
+
+        bool hasShellHost = IsShellClsidCommand(entry.command);
+        if (!entry.subItems.empty()) {
+            resolved.subItems = FilterAndResolveSubTree(
+                entry.subItems, ctx, summary, disabledInsteadOfHidden);
+            // Collapse empty non-shell submenus when every child was filtered
+            // out
+            if (resolved.subItems.empty() && !hasShellHost) {
+                if (disabledInsteadOfHidden) {
+                    resolved.isEnabled = false;
+                } else {
+                    continue;
+                }
+            }
+        }
+
+        result.push_back(std::move(resolved));
     }
+
+    return result;
 }
 
-// Create a dropdown menu toolbar button that lazily populates and updates
-// sub-items on flyout open
+// Append a disabled placeholder entry when a dynamic or shell-hosted menu has
+// no items
+static void AppendEmptyMenuPlaceholder(
+    winrt::Windows::Foundation::Collections::IVector<
+        winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItemBase> const&
+        target) {
+    winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItem placeholder;
+    placeholder.Text(L"No actions available");
+    placeholder.IsEnabled(false);
+    target.Append(placeholder);
+}
+
+// Create a dropdown menu toolbar button supporting shell:clsid hosting and
+// filtered sub-items
 static winrt::Microsoft::UI::Xaml::Controls::AppBarButton CreateMenuButton(
     ActionItem const& item,
     int index,
@@ -4122,17 +5602,24 @@ static winrt::Microsoft::UI::Xaml::Controls::AppBarButton CreateMenuButton(
     menu.Placement(winrt::Microsoft::UI::Xaml::Controls::Primitives::
                        FlyoutPlacementMode::BottomEdgeAlignedLeft);
 
-    bool hasChildTokens = SubTreeHasTokens(item.subItems);
+    CLSID rootShellClsid{};
+    bool hasRootShellHost = TryExtractShellClsid(item.command, &rootShellClsid);
+    bool needsDynamicRefresh =
+        hasRootShellHost || SubTreeNeedsDynamicRefresh(item.subItems);
+
+    auto activeSessions = std::make_shared<
+        std::vector<std::shared_ptr<HostedShellMenuSession>>>();
 
     auto ensureMenuEntries =
-        [subItems = item.subItems, weakButton, hasChildTokens](
+        [subItems = item.subItems, weakButton, hasRootShellHost, rootShellClsid,
+         needsDynamicRefresh, activeSessions](
             winrt::Microsoft::UI::Xaml::Controls::MenuFlyout const& flyout) {
             UiCallScope scope;
             if (g_unloading || !flyout) {
                 return;
             }
             try {
-                if (flyout.Items().Size() > 0 && !hasChildTokens) {
+                if (flyout.Items().Size() > 0 && !needsDynamicRefresh) {
                     return;
                 }
 
@@ -4144,20 +5631,77 @@ static winrt::Microsoft::UI::Xaml::Controls::AppBarButton CreateMenuButton(
                     hWnd = GetExplorerWindowForElement(btn);
                 }
 
+                bool disabledInsteadOfHidden = false;
+                {
+                    std::lock_guard<std::mutex> lock(g_settings.mutex);
+                    disabledInsteadOfHidden =
+                        g_settings.disabledInsteadOfHidden;
+                }
+
+                // Release prior menu items and COM shell sessions before
+                // rebuilding
+                flyout.Items().Clear();
+                activeSessions->clear();
+
+                winrt::com_ptr<IShellView> activeView;
                 ExplorerContext ctx;
-                if (hasChildTokens && hWnd) {
-                    if (auto sv = GetActiveShellView(hWnd)) {
-                        ctx = GetLightweightContextFromView(sv.get());
+                SelectionSummary summary;
+                if (needsDynamicRefresh && hWnd) {
+                    activeView = GetActiveShellView(hWnd);
+                    if (activeView) {
+                        ctx = GetLightweightContextFromView(activeView.get());
+                        summary = SummarizeSelection(activeView.get());
                     }
                 }
 
-                flyout.Items().Clear();
+                // Populate standalone native shell extension items first when
+                // configured
+                size_t nativeAppended = 0;
+                if (hasRootShellHost && activeView) {
+                    if (auto session = PopulateHostedShellMenu(
+                            rootShellClsid, hWnd, activeView.get(),
+                            flyout.Items(), currentTheme, &nativeAppended)) {
+                        activeSessions->push_back(std::move(session));
+                    }
+                }
 
-                std::vector<ActionItem> resolvedList = subItems;
-                ResolveSubTreeLabels(resolvedList, ctx);
+                // Filter and resolve static child items (and any nested
+                // shell:clsid submenus)
+                std::vector<ActionItem> resolvedList =
+                    needsDynamicRefresh
+                        ? FilterAndResolveSubTree(subItems, ctx, summary,
+                                                  disabledInsteadOfHidden)
+                        : subItems;
 
-                AppendMenuEntries(resolvedList, flyout.Items(), weakButton,
-                                  currentTheme);
+                if (!resolvedList.empty()) {
+                    if (nativeAppended > 0) {
+                        flyout.Items().Append(
+                            winrt::Microsoft::UI::Xaml::Controls::
+                                MenuFlyoutSeparator());
+                    }
+
+                    MenuBuildContext buildCtx{hWnd, activeView.get(),
+                                              weakButton, currentTheme,
+                                              activeSessions};
+                    size_t staticAppended = AppendMenuEntries(
+                        resolvedList, flyout.Items(), buildCtx);
+
+                    // Strip trailing divider if nested submenus all resolved
+                    // empty
+                    if (staticAppended == 0 && nativeAppended > 0 &&
+                        flyout.Items().Size() > 0) {
+                        if (flyout.Items()
+                                .GetAt(flyout.Items().Size() - 1)
+                                .try_as<winrt::Microsoft::UI::Xaml::Controls::
+                                            MenuFlyoutSeparator>()) {
+                            flyout.Items().RemoveAtEnd();
+                        }
+                    }
+                }
+
+                if (flyout.Items().Size() == 0) {
+                    AppendEmptyMenuPlaceholder(flyout.Items());
+                }
             } catch (...) {
                 Wh_Log(L"Error %08X", winrt::to_hresult().value);
             }
@@ -4174,6 +5718,52 @@ static winrt::Microsoft::UI::Xaml::Controls::AppBarButton CreateMenuButton(
                     sender.try_as<
                         winrt::Microsoft::UI::Xaml::Controls::MenuFlyout>());
             }));
+
+    // Defer COM shell session teardown until after any pending item Click
+    // handler runs
+    if (needsDynamicRefresh) {
+        TrackRevoker(
+            menu,
+            menu.Closed(
+                winrt::auto_revoke,
+                [activeSessions](
+                    winrt::Windows::Foundation::IInspectable const& sender,
+                    winrt::Windows::Foundation::IInspectable const&) {
+                    UiCallScope scope;
+                    if (g_unloading || activeSessions->empty()) {
+                        return;
+                    }
+                    auto flyout = sender.try_as<
+                        winrt::Microsoft::UI::Xaml::Controls::MenuFlyout>();
+                    if (!flyout) {
+                        activeSessions->clear();
+                        return;
+                    }
+                    auto weakFlyout = winrt::make_weak(flyout);
+                    auto dispatcher = winrt::Microsoft::UI::Dispatching::
+                        DispatcherQueue::GetForCurrentThread();
+                    if (!dispatcher) {
+                        activeSessions->clear();
+                        return;
+                    }
+                    auto pending = std::make_shared<PendingDispatchScope>();
+                    dispatcher.TryEnqueue(
+                        [weakFlyout, activeSessions, pending]() {
+                            UiCallScope innerScope;
+                            if (auto f = weakFlyout.get()) {
+                                if (!f.IsOpen()) {
+                                    try {
+                                        f.Items().Clear();
+                                    } catch (...) {
+                                    }
+                                    activeSessions->clear();
+                                }
+                            } else {
+                                activeSessions->clear();
+                            }
+                        });
+                }));
+    }
 
     button.Flyout(menu);
     if (openOnHover) {
@@ -4209,32 +5799,18 @@ static void EnsureActionButtons(
     winrt::Microsoft::UI::Xaml::ElementTheme theme = commandBar.ActualTheme();
 
     // Guard PrimaryCommands mutations to prevent self-triggering VectorChanged
-    // update storms
+    // loops
     g_modifyingCommandsDepth++;
     try {
         auto insertSeparatorSafe = [&](uint32_t& index,
                                        const std::wstring& name) {
-            if (index > 0 && commands.GetAt(index - 1)
-                                 .try_as<winrt::Microsoft::UI::Xaml::Controls::
-                                             AppBarSeparator>()) {
-                return;
-            }
-            if (index < commands.Size() &&
-                commands.GetAt(index)
-                    .try_as<winrt::Microsoft::UI::Xaml::Controls::
-                                AppBarSeparator>()) {
-                return;
-            }
             winrt::Microsoft::UI::Xaml::Controls::AppBarSeparator separator;
             separator.Name(name.c_str());
             commands.InsertAt(index++, separator);
         };
 
         auto appendSeparatorSafe = [&](const std::wstring& name) {
-            uint32_t count = commands.Size();
-            if (count == 0 || commands.GetAt(count - 1)
-                                  .try_as<winrt::Microsoft::UI::Xaml::Controls::
-                                              AppBarSeparator>()) {
+            if (commands.Size() == 0) {
                 return;
             }
             winrt::Microsoft::UI::Xaml::Controls::AppBarSeparator separator;
@@ -4253,7 +5829,7 @@ static void EnsureActionButtons(
                         kButtonNamePrefix + L"_SepPre_" + std::to_wstring(i));
                 }
 
-                if (item.isMenu && !item.subItems.empty()) {
+                if (IsDropdownMenuItem(item)) {
                     commands.InsertAt(
                         insertIndex++,
                         CreateMenuButton(item, static_cast<int>(i),
@@ -4280,7 +5856,7 @@ static void EnsureActionButtons(
                                         std::to_wstring(i));
                 }
 
-                if (item.isMenu && !item.subItems.empty()) {
+                if (IsDropdownMenuItem(item)) {
                     commands.Append(CreateMenuButton(item, static_cast<int>(i),
                                                      openMenuOnHover,
                                                      menuHoverDelay, theme));
@@ -4302,7 +5878,7 @@ static void EnsureActionButtons(
 }
 
 // Refresh custom button visibility, enabled state, separators, and dynamic
-// labels in O(C) time without disk I/O
+// labels in O(C)
 static void UpdateDynamicButtonStates(
     winrt::Microsoft::UI::Xaml::Controls::CommandBar const& commandBar,
     HWND hExplorerWnd,
@@ -4318,8 +5894,7 @@ static void UpdateDynamicButtonStates(
         return;
     }
 
-    // Use lightweight zero-I/O context on the UI thread when no pre-built
-    // context was supplied
+    // Use lightweight zero-I/O context on the UI thread when none was supplied
     ExplorerContext localContext;
     if (!optContext) {
         if (auto sv = GetActiveShellView(hExplorerWnd)) {
@@ -4333,7 +5908,7 @@ static void UpdateDynamicButtonStates(
     struct ItemSnapshot {
         std::wstring rawLabel;
         std::wstring matchExtensions;
-        bool isMenu;
+        bool isDropdown;
         bool showLabel;
     };
 
@@ -4345,15 +5920,14 @@ static void UpdateDynamicButtonStates(
         itemSnapshots.reserve(g_settings.items.size());
         for (const auto& itm : g_settings.items) {
             itemSnapshots.push_back({itm.GetDisplayLabel(), itm.matchExtensions,
-                                     itm.isMenu, itm.showLabel});
+                                     IsDropdownMenuItem(itm), itm.showLabel});
         }
     }
 
     auto commands = commandBar.PrimaryCommands();
     uint32_t count = commands.Size();
 
-    // Collect our custom buttons and separators in a single O(C) pass over
-    // PrimaryCommands
+    // Collect our custom buttons and separators in a single O(C) scan
     struct CustomButtonRef {
         winrt::Microsoft::UI::Xaml::Controls::AppBarButton button{nullptr};
         int itemIndex = -1;
@@ -4409,7 +5983,7 @@ static void UpdateDynamicButtonStates(
             std::wstring displayResolved =
                 TruncateWithEllipsis(fullResolved, kMaxToolbarLabelLength);
 
-            if (item.isMenu) {
+            if (item.isDropdown) {
                 if (item.showLabel && !displayResolved.empty()) {
                     displayResolved += L" \u25BE";
                 } else {
@@ -4430,35 +6004,72 @@ static void UpdateDynamicButtonStates(
                 button, winrt::box_value(winrt::hstring{fullResolved}));
         }
 
-        if (disabledInsteadOfHidden) {
-            button.Visibility(winrt::Microsoft::UI::Xaml::Visibility::Visible);
-            button.IsEnabled(isVisible);
-        } else {
-            auto targetVis =
-                isVisible ? winrt::Microsoft::UI::Xaml::Visibility::Visible
-                          : winrt::Microsoft::UI::Xaml::Visibility::Collapsed;
-            button.Visibility(targetVis);
-            button.IsEnabled(isVisible);
+        auto targetVis =
+            (disabledInsteadOfHidden || isVisible)
+                ? winrt::Microsoft::UI::Xaml::Visibility::Visible
+                : winrt::Microsoft::UI::Xaml::Visibility::Collapsed;
+        button.Visibility(targetVis);
+        button.IsEnabled(isVisible);
 
-            std::wstring sepAfter = kButtonNamePrefix + L"_Sep_" +
-                                    std::to_wstring(btnRef.itemIndex);
-            std::wstring sepBefore = kButtonNamePrefix + L"_SepPre_" +
-                                     std::to_wstring(btnRef.itemIndex);
+        std::wstring sepAfter =
+            kButtonNamePrefix + L"_Sep_" + std::to_wstring(btnRef.itemIndex);
+        std::wstring sepBefore =
+            kButtonNamePrefix + L"_SepPre_" + std::to_wstring(btnRef.itemIndex);
 
-            if (auto it = ourSeparators.find(sepAfter);
-                it != ourSeparators.end()) {
-                it->second.Visibility(targetVis);
-            }
-            if (auto it = ourSeparators.find(sepBefore);
-                it != ourSeparators.end()) {
-                it->second.Visibility(targetVis);
-            }
+        if (auto it = ourSeparators.find(sepAfter); it != ourSeparators.end()) {
+            it->second.Visibility(targetVis);
         }
+        if (auto it = ourSeparators.find(sepBefore);
+            it != ourSeparators.end()) {
+            it->second.Visibility(targetVis);
+        }
+    }
+
+    // Collapse leading, trailing, and consecutive visible mod separators
+    bool hasVisibleItemBefore = false;
+    bool prevVisibleWasSeparator = false;
+    winrt::Microsoft::UI::Xaml::UIElement lastVisibleOurSep{nullptr};
+
+    for (uint32_t i = 0; i < count; i++) {
+        auto cmd = commands.GetAt(i);
+        auto ui = cmd.try_as<winrt::Microsoft::UI::Xaml::UIElement>();
+        if (!ui || ui.Visibility() !=
+                       winrt::Microsoft::UI::Xaml::Visibility::Visible) {
+            continue;
+        }
+
+        bool isSep = static_cast<bool>(
+            cmd.try_as<
+                winrt::Microsoft::UI::Xaml::Controls::AppBarSeparator>());
+        bool isOurs = IsOurElement(cmd);
+
+        if (isSep) {
+            if (isOurs && (!hasVisibleItemBefore || prevVisibleWasSeparator)) {
+                ui.Visibility(
+                    winrt::Microsoft::UI::Xaml::Visibility::Collapsed);
+                continue;
+            }
+            if (!isOurs && lastVisibleOurSep && prevVisibleWasSeparator) {
+                lastVisibleOurSep.Visibility(
+                    winrt::Microsoft::UI::Xaml::Visibility::Collapsed);
+            }
+            lastVisibleOurSep = isOurs ? ui : nullptr;
+            prevVisibleWasSeparator = true;
+        } else {
+            hasVisibleItemBefore = true;
+            prevVisibleWasSeparator = false;
+            lastVisibleOurSep = nullptr;
+        }
+    }
+
+    if (lastVisibleOurSep) {
+        lastVisibleOurSep.Visibility(
+            winrt::Microsoft::UI::Xaml::Visibility::Collapsed);
     }
 }
 
-// Remove all mod-injected buttons/separators from a CommandBar and restore
-// DefaultLabelPosition
+// Remove all mod-injected controls, release flyout COM refs, and restore label
+// position
 static void RemoveOurButtons(
     winrt::Microsoft::UI::Xaml::Controls::CommandBar const& commandBar,
     CommandBarEntry* pEntry = nullptr) {
@@ -4477,6 +6088,11 @@ static void RemoveOurButtons(
                 if (auto flyout = button.Flyout()) {
                     try {
                         flyout.Hide();
+                        if (auto menuFlyout =
+                                flyout.try_as<winrt::Microsoft::UI::Xaml::
+                                                  Controls::MenuFlyout>()) {
+                            menuFlyout.Items().Clear();
+                        }
                     } catch (...) {
                         Wh_Log(L"Error %08X", winrt::to_hresult().value);
                     }
@@ -4508,8 +6124,8 @@ static void RemoveOurButtons(
     }
 }
 
-// Start a 250ms zero-I/O DispatcherTimer to track tab switches and selection
-// changes on the active window
+// Start a 250ms zero-I/O DispatcherTimer tracking tab switches, selection
+// swaps, and F2 renames
 static void StartSelectionTimerIfNeeded(
     CommandBarEntry& entry,
     winrt::Microsoft::UI::Xaml::Controls::CommandBar const& commandBar) {
@@ -4524,7 +6140,9 @@ static void StartSelectionTimerIfNeeded(
         std::lock_guard<std::mutex> lock(g_settings.mutex);
         placeOnSecondary = g_settings.placeOnSecondaryBar;
         for (const auto& itm : g_settings.items) {
-            if (!TrimWhitespaceAndQuotes(itm.matchExtensions).empty()) {
+            std::wstring trimmedFilter =
+                TrimWhitespaceAndQuotes(itm.matchExtensions);
+            if (!trimmedFilter.empty() && trimmedFilter != L"*") {
                 hasFilters = true;
             }
             if (itm.GetDisplayLabel().find(L'%') != std::wstring::npos) {
@@ -4584,8 +6202,8 @@ static void StartSelectionTimerIfNeeded(
                 return;
             }
 
-            // Detect visible ShellTabWindowClass so switching tabs immediately
-            // updates cachedBrowser
+            // Detect visible ShellTabWindowClass so tab switches refresh
+            // cachedBrowser immediately
             HWND hActiveTab = FindActiveTabWindow(hWnd);
             if (hActiveTab != currentEntry->cachedTabWnd ||
                 !currentEntry->cachedBrowser) {
@@ -4605,6 +6223,7 @@ static void StartSelectionTimerIfNeeded(
                 currentEntry->cachedTabWnd = hActiveTab;
                 currentEntry->cachedBrowser = std::move(browser);
                 currentEntry->cachedShellView = nullptr;
+                currentEntry->lastSelectionFingerprint.clear();
             }
 
             if (!currentEntry->cachedBrowser) {
@@ -4629,15 +6248,30 @@ static void StartSelectionTimerIfNeeded(
 
             fv->GetFocusedItem(&focused);
 
+            // Include selection item names (and folder name if labels use
+            // tokens) to catch F2 renames
+            std::wstring fingerprint =
+                ComputeSelectionFingerprint(view.get(), count);
+            if (anyLabelHasTokens) {
+                ExplorerContext folderProbe;
+                PopulateFolderInfoFast(view.get(), folderProbe);
+                fingerprint += L"#";
+                fingerprint += folderProbe.folderDisplayName;
+                fingerprint += L"#";
+                fingerprint += folderProbe.folderPath;
+            }
+
             if (view == currentEntry->cachedShellView &&
                 count == currentEntry->lastSelectionCount &&
-                focused == currentEntry->lastFocusedItem) {
+                focused == currentEntry->lastFocusedItem &&
+                fingerprint == currentEntry->lastSelectionFingerprint) {
                 return;
             }
 
             currentEntry->cachedShellView = view;
             currentEntry->lastSelectionCount = count;
             currentEntry->lastFocusedItem = focused;
+            currentEntry->lastSelectionFingerprint = std::move(fingerprint);
 
             ExplorerContext ctx;
             if (anyLabelHasTokens) {
@@ -4655,7 +6289,7 @@ static void StartSelectionTimerIfNeeded(
 }
 
 // Synchronize custom buttons, DefaultLabelPosition::Right on secondary bar, and
-// built-in button visibility
+// system visibility
 static void UpdateCommandBar(
     winrt::Microsoft::UI::Xaml::Controls::CommandBar const& commandBar) {
     if (g_unloading) {
@@ -4709,7 +6343,7 @@ static void UpdateCommandBar(
 }
 
 // Enqueue a coalesced CommandBar update on the UI DispatcherQueue protected by
-// PendingDispatchScope and UiCallScope
+// lifecycle guards
 static void QueueCommandBarUpdate(
     winrt::weak_ref<winrt::Microsoft::UI::Xaml::Controls::CommandBar> const&
         weakCommandBar,
@@ -4769,7 +6403,7 @@ static void QueueCommandBarUpdate(
     }
 }
 
-// Register a newly discovered CommandBar instance and attach theme, unload, and
+// Register a newly discovered CommandBar and attach theme, unload, and
 // VectorChanged observers
 static void OnCommandBarAdded(
     winrt::Microsoft::UI::Xaml::Controls::CommandBar const& commandBar) {
@@ -4859,7 +6493,7 @@ static void OnCommandBarAdded(
 }
 
 // Tear down all timers, revokers, custom buttons, and system overrides on the
-// current UI thread
+// UI thread
 static void RemoveButtonsForCurrentThread() {
     UnwatchManagedElementsForCurrentThread();
     StopHoverTimersForCurrentThread();
@@ -4889,7 +6523,7 @@ static void RemoveButtonsForCurrentThread() {
 }
 
 // Rebuild all custom buttons and re-apply updated system button settings on the
-// current UI thread
+// UI thread
 static void RefreshButtonsForCurrentThread() {
     UiCallScope scope;
     if (g_unloading) {
@@ -4958,7 +6592,7 @@ static bool FoundAllCommandBars(
 }
 
 // Traverse a XamlRoot visual tree up to depth 64 to locate File Explorer
-// CommandBar controls
+// CommandBars
 static void CollectCommandBars(
     winrt::Microsoft::UI::Xaml::DependencyObject const& root,
     int depth,
@@ -5015,8 +6649,7 @@ static void ScanXamlRootForCommandBars(
     Wh_Log(L"Error %08X", winrt::to_hresult().value);
 }
 
-// Enqueue an asynchronous XamlRoot visual tree scan guarded by
-// PendingDispatchScope and UiCallScope
+// Enqueue an asynchronous XamlRoot visual tree scan guarded by lifecycle scopes
 static void ScheduleXamlRootScan(
     winrt::Microsoft::UI::Xaml::UIElement const& element) try {
     if (g_unloading || !element) {
@@ -5056,7 +6689,7 @@ GetKnownCommandBarForCurrentThread() {
 }
 
 // Discover CommandBars on the current UI thread starting from a known bar or
-// focused XAML element
+// focused element
 static void ScanCurrentThreadForCommandBars() try {
     UiCallScope scope;
     if (g_unloading) {
@@ -5113,8 +6746,8 @@ using CommandBarManager_CommandBar_t = void(WINAPI*)(void* pThis,
 static CommandBarManager_CommandBar_t CommandBarManager_CommandBar_Original =
     nullptr;
 
-// Intercept CommandBarManager::CommandBar assignment to inject buttons as soon
-// as bars initialize
+// Intercept CommandBarManager::CommandBar assignment to inject buttons on
+// initialization
 static void WINAPI CommandBarManager_CommandBar_Hook(void* pThis,
                                                      void* commandBar) {
     UiCallScope scope;
@@ -5156,8 +6789,7 @@ static void WINAPI CommandBarControl_OnApplyTemplate_Hook(void* pThis) {
     }
 }
 
-// Trigger a thread XAML scan when Wave1 CommandBarControl applies its control
-// template
+// Trigger a thread XAML scan when Wave1 CommandBarControl applies its template
 static void WINAPI CommandBarControl_Wave1_OnApplyTemplate_Hook(void* pThis) {
     UiCallScope scope;
     Wh_Log(L">");
@@ -5175,8 +6807,8 @@ static CommandBarControl_GotFocusHandler_t
 static CommandBarControl_GotFocusHandler_t
     CommandBarControl_Wave1_GotFocusHandler_Original = nullptr;
 
-// Fallback handler scanning the XamlRoot if a CommandBarControl receives focus
-// before initial scan
+// Fallback handler scanning the XamlRoot if a CommandBarControl gets focus
+// before scan
 static void HandleCommandBarControlGotFocus(void* sender) {
     UiCallScope scope;
     if (g_unloading || !sender) {
@@ -5327,7 +6959,7 @@ using LoadLibraryExW_t = decltype(&LoadLibraryExW);
 static LoadLibraryExW_t LoadLibraryExW_Original = nullptr;
 
 // Intercept deferred loading of FileExplorerExtensions.dll when Explorer opens
-// its first window
+// a window
 static HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName,
                                           HANDLE hFile,
                                           DWORD dwFlags) {
@@ -5357,7 +6989,6 @@ static HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName,
 using RunFromWindowThreadProc_t = void(WINAPI*)(PVOID parameter);
 
 // Marshal a synchronous callback onto a target Explorer HWND's owning UI thread
-// via WH_CALLWNDPROC
 static bool RunFromWindowThread(HWND hWnd,
                                 RunFromWindowThreadProc_t proc,
                                 PVOID procParam) {
@@ -5405,7 +7036,7 @@ static bool RunFromWindowThread(HWND hWnd,
 }
 
 // Parse Windhawk settings and construct sorted dropdown menu trees in O(N log
-// N) time using hash maps
+// N)
 static void LoadSettings() {
     ClearIconCache();
 
@@ -5476,7 +7107,7 @@ static void LoadSettings() {
         item.parent = TrimWhitespaceAndQuotes(
             WindhawkUtils::StringSetting::make(L"%s.parent", prefix).get());
         item.labelText = labelSetting.get();
-        item.command = cmdSetting.get();
+        item.command = TrimWhitespace(cmdSetting.get());
         item.parameters =
             WindhawkUtils::StringSetting::make(L"%s.parameters", prefix).get();
         item.matchExtensions =
@@ -5485,9 +7116,13 @@ static void LoadSettings() {
         item.icon =
             WindhawkUtils::StringSetting::make(L"%s.iconGlyph", prefix).get();
 
+        // Guard against NaN/Inf order values so std::stable_sort never sees
+        // invalid ordering
         auto orderSetting =
             WindhawkUtils::StringSetting::make(L"%s.order", prefix);
-        item.order = (*orderSetting.get()) ? _wtof(orderSetting.get()) : 0.0;
+        double parsedOrder =
+            (*orderSetting.get()) ? _wtof(orderSetting.get()) : 0.0;
+        item.order = std::isfinite(parsedOrder) ? parsedOrder : 0.0;
 
         item.hideIcon = Wh_GetIntSetting(L"%s.hideIcon", prefix) != 0;
         item.showLabel = Wh_GetIntSetting(L"%s.showLabel", prefix) != 0;
@@ -5497,7 +7132,7 @@ static void LoadSettings() {
             Wh_GetIntSetting(L"%s.separatorAfter", prefix) != 0;
 
         size_t currentIndex = flatItems.size();
-        if (item.isMenu) {
+        if (item.isMenu || IsShellClsidCommand(item.command)) {
             validMenuIds.insert(ToLower(item.id));
         }
         if (!item.parent.empty()) {
@@ -5506,8 +7141,8 @@ static void LoadSettings() {
         flatItems.push_back(std::move(item));
     }
 
-    // Collect and sort top-level toolbar items while preserving original list
-    // order on ties
+    // Collect and sort top-level toolbar items while preserving list order on
+    // ties
     std::vector<ActionItem> rootItems;
     std::vector<bool> attachedItemIndices(flatItems.size(), false);
     for (size_t i = 0; i < flatItems.size(); i++) {
@@ -5527,7 +7162,8 @@ static void LoadSettings() {
     std::unordered_set<std::wstring> activeAncestors;
     std::function<void(ActionItem&, size_t)> attachChildren =
         [&](ActionItem& node, size_t depth) {
-            if (!node.isMenu || depth >= kMaxMenuHierarchyDepth) {
+            if ((!node.isMenu && !IsShellClsidCommand(node.command)) ||
+                depth >= kMaxMenuHierarchyDepth) {
                 return;
             }
 
@@ -5540,7 +7176,8 @@ static void LoadSettings() {
             activeAncestors.insert(lowerId);
             for (size_t childIdx : mapIt->second) {
                 const auto& candidate = flatItems[childIdx];
-                if (candidate.isMenu &&
+                if ((candidate.isMenu ||
+                     IsShellClsidCommand(candidate.command)) &&
                     activeAncestors.contains(ToLower(candidate.id))) {
                     Wh_Log(
                         L"Warning: Skipping cyclic menu reference '%s' -> '%s'",
@@ -5566,8 +7203,8 @@ static void LoadSettings() {
         attachChildren(root, 0);
     }
 
-    // Warn in O(N) time if any child item was unreachable due to an unknown,
-    // non-menu, or disconnected cyclic parent ID
+    // Warn in O(N) time if any child item was unreachable due to invalid or
+    // cyclic parent ID
     for (size_t i = 0; i < flatItems.size(); i++) {
         if (!flatItems[i].parent.empty() && !attachedItemIndices[i]) {
             const auto& item = flatItems[i];
@@ -5608,6 +7245,9 @@ BOOL Wh_ModInit() {
     } else {
         Wh_Log(L"FileExplorerExtensions.dll isn't loaded yet");
         HMODULE kernelBaseModule = GetModuleHandleW(L"kernelbase.dll");
+        if (!kernelBaseModule) {
+            return FALSE;
+        }
         auto pKernelBaseLoadLibraryExW =
             reinterpret_cast<decltype(&LoadLibraryExW)>(
                 GetProcAddress(kernelBaseModule, "LoadLibraryExW"));
@@ -5622,8 +7262,7 @@ BOOL Wh_ModInit() {
     return TRUE;
 }
 
-// Scan all existing File Explorer windows once Windhawk finishes applying
-// initial hooks
+// Scan all existing File Explorer windows once Windhawk applies initial hooks
 void Wh_ModAfterInit() {
     Wh_Log(L">");
     HookFileExplorerExtensionsIfLoaded(true);
