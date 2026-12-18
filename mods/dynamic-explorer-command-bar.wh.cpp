@@ -1,14 +1,14 @@
 // ==WindhawkMod==
 // @id              dynamic-explorer-command-bar
 // @name            Dynamic Explorer Command Bar
-// @description     Add custom buttons, dropdown menus, and standalone native shell extension menus (WinRAR, 7-Zip, etc.) to the Windows 11 File Explorer command bar
+// @description     Add custom buttons, dropdown menus, standalone native shell extension menus (WinRAR, 7-Zip, etc.), and a visual Settings GUI to the Windows 11 File Explorer command bar
 // @version         1.2.0
 // @author          ArvindSaini978
 // @github          https://github.com/ArvindSaini978
 // @homepage        https://github.com/ArvindSaini978/my-windhawk-mods
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -ladvapi32 -lgdi32 -lole32 -loleaut32 -lruntimeobject -lshell32 -lshlwapi -luser32 -luuid
+// @compilerOptions -ladvapi32 -lgdi32 -lole32 -loleaut32 -lruntimeobject -lshell32 -lshlwapi -luser32 -luuid -lws2_32
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -18,9 +18,11 @@
 /*
 # Dynamic Explorer Command Bar
 
-Customize, automate, and extend the **Windows 11 File Explorer command bar** with custom buttons, nested dropdown menus, standalone native shell extension menus (WinRAR, 7-Zip, TeraCopy, NanaZip, etc.), smart argument tokens, and dynamic extension-based visibility rules.
+Customize, automate, and extend the **Windows 11 File Explorer command bar** with custom buttons, nested dropdown menus, standalone native shell extension menus (WinRAR, 7-Zip, TeraCopy, NanaZip, etc.), smart argument tokens, dynamic extension-based visibility rules, and a built-in **100% offline Fluent Settings GUI**.
 
 ![Dynamic Command Bar Demo](https://raw.githubusercontent.com/ArvindSaini978/my-windhawk-mods/refs/heads/master/assets/decb_preview.gif)
+
+![Dynamic Command Bar GUI](https://raw.githubusercontent.com/ArvindSaini978/my-windhawk-mods/refs/heads/master/assets/decb_gui.png)
 
 Designed for Windows 11 with the WinAppSDK (WinUI 3) File Explorer.
 
@@ -28,6 +30,7 @@ Designed for Windows 11 with the WinAppSDK (WinUI 3) File Explorer.
 
 ## Key Features
 
+* **Built-in Offline Fluent Settings GUI (`internal:Settings`)** — Configure every button, dropdown menu, built-in Explorer button override, hover setting, and layout toggle from a visual frameless window launched directly inside File Explorer—with a live interactive Command Bar preview, drag-to-reorder, searchable Segoe Fluent icon picker, shell extension browser, and JSON/YAML import & export.
 * **Standalone Shell Extension Hosting (`shell:clsid:{GUID}`)** — Embed any classic (`IContextMenu`) or modern Windows 11 (`IExplorerCommand`) shell extension directly as a native WinUI 3 toolbar dropdown menu (e.g. WinRAR `{B41DB860-64E4-11D2-9906-E49FADC173CA}`), complete with dynamic multi-file options, icons, and hover-to-open.
 * **Custom Buttons & Dynamic Dropdown Menus** — Add single-click toolbar buttons or nested dropdown menus (up to 8 levels deep) with per-sub-item `matchExtensions` filtering, live tokens, and automatic separator deduplication.
 * **Silent / Zero-Flash Command Execution (`silent:` / `hidden:`)** — Prefix any console executable or batch script with `silent:` or `hidden:` (e.g. `silent:pwsh.exe`, `silent:cmd.exe`) to launch it via `CreateProcessW` with `CREATE_NO_WINDOW` and zero terminal window flash.
@@ -39,6 +42,16 @@ Designed for Windows 11 with the WinAppSDK (WinUI 3) File Explorer.
 * **Theme-Aware & Executable Icons** — Supports Segoe Fluent glyphs, executable names (`cmd.exe`, `winrar.exe`), `.exe`/`.dll`/`.ico`/`.png` paths, Store apps (`shell:AppsFolder\...`), and dual Light/Dark icons via `LightPath | DarkPath`.
 * **Hide & Rename Built-in Explorer Buttons** — Declutter the native Windows 11 toolbar and shorten default system labels.
 * **Open on Hover** — Open dropdown menus smoothly on cursor hover.
+
+---
+
+## Visual Settings GUI & JSON Config
+
+Click the **Settings gear button** on the File Explorer command bar (or invoke `internal:Settings` from any custom button/menu) to launch the offline Settings GUI:
+
+* **On-Demand Loopback Only:** No background port stays open. An authenticated `127.0.0.1` server starts only while the Settings window is open and terminates automatically when you close it.
+* **Atomic JSON Persistence:** Saving writes `%LOCALAPPDATA%\DynamicExplorerCommandBar\config.json` atomically and refreshes all open File Explorer windows immediately without restarting Explorer.
+* **Seamless Backwards Compatibility:** Existing Windhawk settings continue working untouched until you save in the GUI, and you can switch back to Windhawk settings or export/import JSON & Windhawk YAML at any time.
 
 ---
 
@@ -55,6 +68,7 @@ Create a `menu` item and set its **Command** to `shell:clsid:{GUID}` (or `clsid:
 
 ## Built-in Shell Actions & Command Prefixes
 
+* `internal:Settings` *(or `int:Settings`)* — Opens the built-in offline Fluent Settings GUI.
 * `internal:OpenWith` *(or `int:OpenWith`)* — Opens Windows native Open With dialog for the active item.
 * `internal:FolderOptions` — Opens Classic Folder Options dialog.
 * `internal:TogglePreview` — Toggles the File Explorer Preview pane.
@@ -106,6 +120,19 @@ Applies to **both top-level toolbar items and dropdown submenu items**:
 
 // ==WindhawkModSettings==
 /*
+- configSource: auto
+  $name: Configuration source
+  $description: >-
+    'Auto (GUI JSON preferred)' uses %LOCALAPPDATA%\DynamicExplorerCommandBar\config.json once saved from the built-in Settings GUI, falling back to Windhawk settings below if the JSON file does not exist yet.
+    Switch to 'Windhawk settings only' to ignore config.json.
+  $options:
+  - auto: Auto (GUI JSON preferred)
+  - windhawk: Windhawk settings only
+- showSettingsButton: true
+  $name: Show Settings GUI button on toolbar
+  $description: >-
+    Adds a compact gear button at the end of your custom command bar items to open the built-in offline Settings GUI.
+    When disabled, you can still open the GUI using 'internal:Settings' on any custom button or menu entry.
 - items:
   - - type: button
       $name: Item Type
@@ -127,7 +154,7 @@ Applies to **both top-level toolbar items and dropdown submenu items**:
     - command: internal:FolderOptions
       $name: Command
       $description: >-
-        Executable path (prefix with 'silent:' or 'hidden:' to suppress console windows, e.g. 'silent:pwsh.exe'), internal command ('internal:' or 'int:'), or native shell extension handler for menu items ('shell:clsid:{GUID}', e.g. WinRAR 'shell:clsid:{B41DB860-64E4-11D2-9906-E49FADC173CA}').
+        Executable path (prefix with 'silent:' or 'hidden:' to suppress console windows, e.g. 'silent:pwsh.exe'), internal command ('internal:Settings', 'internal:OpenWith', 'internal:FolderOptions', 'internal:TogglePreview', 'internal:ToggleDetails'), or native shell extension handler for menu items ('shell:clsid:{GUID}', e.g. WinRAR 'shell:clsid:{B41DB860-64E4-11D2-9906-E49FADC173CA}').
     - parameters: ""
       $name: Parameters
       $description: >-
@@ -344,11 +371,16 @@ Applies to **both top-level toolbar items and dropdown submenu items**:
 
 // clang-format on
 
+// Include Winsock2 before windows.h to prevent legacy winsock.h collisions
+#include <winsock2.h>
+#include <ws2tcpip.h>
+
 #include <windhawk_utils.h>
 #include <windows.h>
 
 #include <Unknwn.h>
 #include <exdisp.h>
+#include <knownfolders.h>
 #include <objbase.h>
 #include <servprov.h>
 #include <shellapi.h>
@@ -378,6 +410,7 @@ Applies to **both top-level toolbar items and dropdown submenu items**:
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -525,7 +558,8 @@ static constexpr DefaultButtonDef kDefaultButtons[] = {
      L"EmptyRecycleBin"},  // 16
 };
 
-// Operational limits and indices for built-in buttons and hosted shell menus
+// Operational limits and indices for built-in buttons, hosted menus, and JSON
+// GUI
 static constexpr int kDefaultButtonCount = ARRAYSIZE(kDefaultButtons);
 static constexpr int kNewButtonIndex = 0;
 static constexpr int kDeleteButtonIndex = 6;
@@ -536,6 +570,8 @@ static constexpr size_t kMaxMenuItemLabelLength = 48;
 static constexpr size_t kMaxBatchSpawn = 20;
 static constexpr size_t kMaxMenuHierarchyDepth = 8;
 static constexpr size_t kMaxShellMenuItems = 128;
+static constexpr size_t kMaxJsonDepth = 32;
+static constexpr size_t kMaxConfigItems = 200;
 static constexpr UINT kShellMenuCmdFirst = 1;
 static constexpr UINT kShellMenuCmdLast = 0x7FFF;
 
@@ -570,13 +606,21 @@ struct ActionItem {
     }
 };
 
-// Thread-safe global configuration store holding all parsed Windhawk settings
+// Thread-safe global configuration store holding both flat and hierarchical
+// settings
 struct ModSettings {
     std::mutex mutex;
+    bool useGuiJson = true;
+    bool loadedFromJson = false;
+    bool showSettingsButton = true;
     bool placeOnSecondaryBar = true;
     bool disabledInsteadOfHidden = false;
     bool openMenuOnHover = false;
     int menuHoverDelay = 400;
+    // Canonical flat item list preserved losslessly for the Settings GUI and
+    // JSON I/O
+    std::vector<ActionItem> flatItems;
+    // Sorted hierarchical root tree rendered onto Explorer's CommandBar
     std::vector<ActionItem> items;
     bool hideDefaultButtons[kDefaultButtonCount] = {};
     bool hideSeparatorAfterButton[kDefaultButtonCount] = {};
@@ -585,6 +629,14 @@ struct ModSettings {
 };
 
 static ModSettings g_settings;
+
+// Cross-section forward declarations for the on-demand Settings GUI and refresh
+// loop
+static void OpenSettingsGui(HWND hExplorerWnd);
+static void StopSettingsServer();
+static void RefreshAllExplorerWindows();
+static std::vector<ActionItem> BuildItemHierarchy(
+    std::vector<ActionItem> const& flatItems);
 
 // ============================================================================
 // Per-Thread CommandBar State & Event Revoker Tracking
@@ -703,8 +755,46 @@ static void DetachVectorChangedObserver(CommandBarEntry& entry) {
 }
 
 // ============================================================================
-// String Manipulation & Command Path Resolution Utilities
+// String Manipulation, UTF-8 Conversion & Command Path Resolution Utilities
 // ============================================================================
+
+// Convert a wide UTF-16 string to UTF-8 for JSON files and HTTP API payloads
+static std::string WideToUtf8(std::wstring_view wide) {
+    if (wide.empty()) {
+        return {};
+    }
+    int len = WideCharToMultiByte(CP_UTF8, 0, wide.data(),
+                                  static_cast<int>(wide.size()), nullptr, 0,
+                                  nullptr, nullptr);
+    if (len <= 0) {
+        return {};
+    }
+    std::string utf8(static_cast<size_t>(len), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()),
+                        utf8.data(), len, nullptr, nullptr);
+    return utf8;
+}
+
+// Convert a UTF-8 string to wide UTF-16 safely (stripping optional UTF-8 BOM)
+static std::wstring Utf8ToWide(std::string_view utf8) {
+    if (utf8.size() >= 3 && static_cast<unsigned char>(utf8[0]) == 0xEF &&
+        static_cast<unsigned char>(utf8[1]) == 0xBB &&
+        static_cast<unsigned char>(utf8[2]) == 0xBF) {
+        utf8.remove_prefix(3);
+    }
+    if (utf8.empty()) {
+        return {};
+    }
+    int len = MultiByteToWideChar(CP_UTF8, 0, utf8.data(),
+                                  static_cast<int>(utf8.size()), nullptr, 0);
+    if (len <= 0) {
+        return {};
+    }
+    std::wstring wide(static_cast<size_t>(len), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()),
+                        wide.data(), len);
+    return wide;
+}
 
 // Convert a wide string to lowercase in place and return it
 static std::wstring ToLower(std::wstring str) {
@@ -1069,6 +1159,545 @@ static bool IsInternalCommand(std::wstring_view cmd) {
 // handler
 static bool IsShellClsidCommand(std::wstring_view rawCmd) {
     return TryExtractShellClsid(rawCmd, nullptr);
+}
+
+// ============================================================================
+// Self-Contained UTF-16 JSON Parser & Pretty Serializer (Zero Dependencies)
+// ============================================================================
+
+// Lightweight order-preserving JSON DOM value safe on any thread without
+// COM/WinRT init
+struct JsonValue {
+    enum class Type { Null, Bool, Number, String, Array, Object };
+
+    Type type = Type::Null;
+    bool boolVal = false;
+    double numVal = 0.0;
+    std::wstring strVal;
+    std::vector<JsonValue> arrVal;
+    std::vector<std::pair<std::wstring, JsonValue>> objVal;
+
+    static JsonValue MakeNull() { return JsonValue{}; }
+    static JsonValue MakeBool(bool b) {
+        JsonValue v;
+        v.type = Type::Bool;
+        v.boolVal = b;
+        return v;
+    }
+    static JsonValue MakeNumber(double n) {
+        JsonValue v;
+        v.type = Type::Number;
+        v.numVal = std::isfinite(n) ? n : 0.0;
+        return v;
+    }
+    static JsonValue MakeString(std::wstring s) {
+        JsonValue v;
+        v.type = Type::String;
+        v.strVal = std::move(s);
+        return v;
+    }
+    static JsonValue MakeArray() {
+        JsonValue v;
+        v.type = Type::Array;
+        return v;
+    }
+    static JsonValue MakeObject() {
+        JsonValue v;
+        v.type = Type::Object;
+        return v;
+    }
+
+    // Set or insert a key-value member on a JSON object while preserving order
+    void Set(std::wstring key, JsonValue val) {
+        if (type != Type::Object) {
+            type = Type::Object;
+            objVal.clear();
+        }
+        for (auto& kv : objVal) {
+            if (kv.first == key) {
+                kv.second = std::move(val);
+                return;
+            }
+        }
+        objVal.emplace_back(std::move(key), std::move(val));
+    }
+
+    // Look up a member by key on a JSON object (returns nullptr if missing)
+    JsonValue const* Find(std::wstring_view key) const {
+        if (type != Type::Object) {
+            return nullptr;
+        }
+        for (auto const& kv : objVal) {
+            if (kv.first == key) {
+                return &kv.second;
+            }
+        }
+        return nullptr;
+    }
+
+    // Read a boolean field with default fallback (accepts 0/1 numeric booleans
+    // too)
+    bool GetBool(std::wstring_view key, bool fallback = false) const {
+        if (auto const* v = Find(key)) {
+            if (v->type == Type::Bool) {
+                return v->boolVal;
+            }
+            if (v->type == Type::Number) {
+                return v->numVal != 0.0;
+            }
+        }
+        return fallback;
+    }
+
+    // Read a finite double field with default fallback (accepts numeric strings
+    // too)
+    double GetNumber(std::wstring_view key, double fallback = 0.0) const {
+        if (auto const* v = Find(key)) {
+            if (v->type == Type::Number && std::isfinite(v->numVal)) {
+                return v->numVal;
+            }
+            if (v->type == Type::String && !v->strVal.empty()) {
+                double parsed = _wtof(v->strVal.c_str());
+                if (std::isfinite(parsed)) {
+                    return parsed;
+                }
+            }
+        }
+        return fallback;
+    }
+
+    // Read a string field with default fallback
+    std::wstring GetString(std::wstring_view key,
+                           std::wstring fallback = L"") const {
+        if (auto const* v = Find(key)) {
+            if (v->type == Type::String) {
+                return v->strVal;
+            }
+        }
+        return fallback;
+    }
+};
+
+// Recursive-descent JSON parser with strict depth capping and UTF-16 escape
+// decoding
+class JsonParser {
+   public:
+    explicit JsonParser(std::wstring_view src) : m_src(src) {}
+
+    bool Parse(JsonValue* out) {
+        if (!out) {
+            return false;
+        }
+        SkipWs();
+        if (!ParseValue(*out, 0)) {
+            return false;
+        }
+        SkipWs();
+        return m_pos == m_src.size();
+    }
+
+   private:
+    std::wstring_view m_src;
+    size_t m_pos = 0;
+
+    void SkipWs() {
+        while (m_pos < m_src.size()) {
+            WCHAR c = m_src[m_pos];
+            if (c == L' ' || c == L'\t' || c == L'\r' || c == L'\n') {
+                m_pos++;
+            } else {
+                break;
+            }
+        }
+    }
+
+    bool Consume(WCHAR expected) {
+        if (m_pos < m_src.size() && m_src[m_pos] == expected) {
+            m_pos++;
+            return true;
+        }
+        return false;
+    }
+
+    bool MatchLiteral(std::wstring_view lit) {
+        if (m_src.substr(m_pos, lit.size()) == lit) {
+            m_pos += lit.size();
+            return true;
+        }
+        return false;
+    }
+
+    bool ParseHex4(uint16_t* outUnit) {
+        if (m_pos + 4 > m_src.size()) {
+            return false;
+        }
+        uint16_t val = 0;
+        for (int i = 0; i < 4; i++) {
+            WCHAR c = m_src[m_pos++];
+            val <<= 4;
+            if (c >= L'0' && c <= L'9') {
+                val |= static_cast<uint16_t>(c - L'0');
+            } else if (c >= L'a' && c <= L'f') {
+                val |= static_cast<uint16_t>(10 + c - L'a');
+            } else if (c >= L'A' && c <= L'F') {
+                val |= static_cast<uint16_t>(10 + c - L'A');
+            } else {
+                return false;
+            }
+        }
+        *outUnit = val;
+        return true;
+    }
+
+    bool ParseString(std::wstring& out) {
+        if (!Consume(L'"')) {
+            return false;
+        }
+        out.clear();
+        while (m_pos < m_src.size()) {
+            WCHAR c = m_src[m_pos++];
+            if (c == L'"') {
+                return true;
+            }
+            if (c < 0x20) {
+                return false;
+            }
+            if (c == L'\\') {
+                if (m_pos >= m_src.size()) {
+                    return false;
+                }
+                WCHAR esc = m_src[m_pos++];
+                switch (esc) {
+                    case L'"':
+                        out.push_back(L'"');
+                        break;
+                    case L'\\':
+                        out.push_back(L'\\');
+                        break;
+                    case L'/':
+                        out.push_back(L'/');
+                        break;
+                    case L'b':
+                        out.push_back(L'\b');
+                        break;
+                    case L'f':
+                        out.push_back(L'\f');
+                        break;
+                    case L'n':
+                        out.push_back(L'\n');
+                        break;
+                    case L'r':
+                        out.push_back(L'\r');
+                        break;
+                    case L't':
+                        out.push_back(L'\t');
+                        break;
+                    case L'u': {
+                        uint16_t unit = 0;
+                        if (!ParseHex4(&unit)) {
+                            return false;
+                        }
+                        out.push_back(static_cast<WCHAR>(unit));
+                        break;
+                    }
+                    default:
+                        return false;
+                }
+            } else {
+                out.push_back(c);
+            }
+        }
+        return false;
+    }
+
+    bool ParseNumber(JsonValue& out) {
+        size_t start = m_pos;
+        if (m_pos < m_src.size() && m_src[m_pos] == L'-') {
+            m_pos++;
+        }
+        if (m_pos >= m_src.size() || !iswdigit(m_src[m_pos])) {
+            return false;
+        }
+        if (m_src[m_pos] == L'0') {
+            m_pos++;
+        } else {
+            while (m_pos < m_src.size() && iswdigit(m_src[m_pos])) {
+                m_pos++;
+            }
+        }
+        if (m_pos < m_src.size() && m_src[m_pos] == L'.') {
+            m_pos++;
+            if (m_pos >= m_src.size() || !iswdigit(m_src[m_pos])) {
+                return false;
+            }
+            while (m_pos < m_src.size() && iswdigit(m_src[m_pos])) {
+                m_pos++;
+            }
+        }
+        if (m_pos < m_src.size() &&
+            (m_src[m_pos] == L'e' || m_src[m_pos] == L'E')) {
+            m_pos++;
+            if (m_pos < m_src.size() &&
+                (m_src[m_pos] == L'+' || m_src[m_pos] == L'-')) {
+                m_pos++;
+            }
+            if (m_pos >= m_src.size() || !iswdigit(m_src[m_pos])) {
+                return false;
+            }
+            while (m_pos < m_src.size() && iswdigit(m_src[m_pos])) {
+                m_pos++;
+            }
+        }
+
+        std::string ascii;
+        ascii.reserve(m_pos - start);
+        for (size_t i = start; i < m_pos; i++) {
+            ascii.push_back(static_cast<char>(m_src[i]));
+        }
+        char* endPtr = nullptr;
+        double val = std::strtod(ascii.c_str(), &endPtr);
+        if (endPtr != ascii.c_str() + ascii.size() || !std::isfinite(val)) {
+            return false;
+        }
+        out = JsonValue::MakeNumber(val);
+        return true;
+    }
+
+    bool ParseArray(JsonValue& out, size_t depth) {
+        if (!Consume(L'[')) {
+            return false;
+        }
+        out = JsonValue::MakeArray();
+        SkipWs();
+        if (Consume(L']')) {
+            return true;
+        }
+        while (true) {
+            SkipWs();
+            JsonValue elem;
+            if (!ParseValue(elem, depth + 1)) {
+                return false;
+            }
+            out.arrVal.push_back(std::move(elem));
+            SkipWs();
+            if (Consume(L']')) {
+                return true;
+            }
+            if (!Consume(L',')) {
+                return false;
+            }
+        }
+    }
+
+    bool ParseObject(JsonValue& out, size_t depth) {
+        if (!Consume(L'{')) {
+            return false;
+        }
+        out = JsonValue::MakeObject();
+        SkipWs();
+        if (Consume(L'}')) {
+            return true;
+        }
+        while (true) {
+            SkipWs();
+            std::wstring key;
+            if (!ParseString(key)) {
+                return false;
+            }
+            SkipWs();
+            if (!Consume(L':')) {
+                return false;
+            }
+            SkipWs();
+            JsonValue val;
+            if (!ParseValue(val, depth + 1)) {
+                return false;
+            }
+            out.Set(std::move(key), std::move(val));
+            SkipWs();
+            if (Consume(L'}')) {
+                return true;
+            }
+            if (!Consume(L',')) {
+                return false;
+            }
+        }
+    }
+
+    bool ParseValue(JsonValue& out, size_t depth) {
+        if (depth >= kMaxJsonDepth || m_pos >= m_src.size()) {
+            return false;
+        }
+        WCHAR c = m_src[m_pos];
+        if (c == L'"') {
+            std::wstring s;
+            if (!ParseString(s)) {
+                return false;
+            }
+            out = JsonValue::MakeString(std::move(s));
+            return true;
+        }
+        if (c == L'{') {
+            return ParseObject(out, depth);
+        }
+        if (c == L'[') {
+            return ParseArray(out, depth);
+        }
+        if (c == L't' && MatchLiteral(L"true")) {
+            out = JsonValue::MakeBool(true);
+            return true;
+        }
+        if (c == L'f' && MatchLiteral(L"false")) {
+            out = JsonValue::MakeBool(false);
+            return true;
+        }
+        if (c == L'n' && MatchLiteral(L"null")) {
+            out = JsonValue::MakeNull();
+            return true;
+        }
+        if (c == L'-' || iswdigit(c)) {
+            return ParseNumber(out);
+        }
+        return false;
+    }
+};
+
+// Parse a UTF-16 JSON document into a JsonValue tree
+static bool ParseJson(std::wstring_view src, JsonValue* out) {
+    JsonParser parser(src);
+    return parser.Parse(out);
+}
+
+// Append a JSON-escaped wide string enclosed in double quotes
+static void AppendJsonEscapedString(std::wstring& out, std::wstring_view s) {
+    out.push_back(L'"');
+    for (WCHAR c : s) {
+        switch (c) {
+            case L'"':
+                out += L"\\\"";
+                break;
+            case L'\\':
+                out += L"\\\\";
+                break;
+            case L'\b':
+                out += L"\\b";
+                break;
+            case L'\f':
+                out += L"\\f";
+                break;
+            case L'\n':
+                out += L"\\n";
+                break;
+            case L'\r':
+                out += L"\\r";
+                break;
+            case L'\t':
+                out += L"\\t";
+                break;
+            default:
+                if (c < 0x20) {
+                    WCHAR hex[8];
+                    swprintf(hex, ARRAYSIZE(hex), L"\\u%04x",
+                             static_cast<unsigned int>(c));
+                    out += hex;
+                } else {
+                    out.push_back(c);
+                }
+                break;
+        }
+    }
+    out.push_back(L'"');
+}
+
+// Recursively serialize a JsonValue tree into compact or pretty-printed UTF-16
+// JSON
+static void SerializeJsonImpl(JsonValue const& val,
+                              std::wstring& out,
+                              bool pretty,
+                              int indent) {
+    auto writeIndent = [&](int level) {
+        if (pretty) {
+            out.append(static_cast<size_t>(level) * 2, L' ');
+        }
+    };
+
+    switch (val.type) {
+        case JsonValue::Type::Null:
+            out += L"null";
+            break;
+        case JsonValue::Type::Bool:
+            out += val.boolVal ? L"true" : L"false";
+            break;
+        case JsonValue::Type::Number: {
+            double n = std::isfinite(val.numVal) ? val.numVal : 0.0;
+            if (std::floor(n) == n && std::abs(n) < 9007199254740992.0) {
+                out += std::to_wstring(static_cast<long long>(n));
+            } else {
+                WCHAR numBuf[64];
+                swprintf(numBuf, ARRAYSIZE(numBuf), L"%.12g", n);
+                out += numBuf;
+            }
+            break;
+        }
+        case JsonValue::Type::String:
+            AppendJsonEscapedString(out, val.strVal);
+            break;
+        case JsonValue::Type::Array:
+            if (val.arrVal.empty()) {
+                out += L"[]";
+                break;
+            }
+            out.push_back(L'[');
+            if (pretty) {
+                out.push_back(L'\n');
+            }
+            for (size_t i = 0; i < val.arrVal.size(); i++) {
+                writeIndent(indent + 1);
+                SerializeJsonImpl(val.arrVal[i], out, pretty, indent + 1);
+                if (i + 1 < val.arrVal.size()) {
+                    out.push_back(L',');
+                }
+                if (pretty) {
+                    out.push_back(L'\n');
+                }
+            }
+            writeIndent(indent);
+            out.push_back(L']');
+            break;
+        case JsonValue::Type::Object:
+            if (val.objVal.empty()) {
+                out += L"{}";
+                break;
+            }
+            out.push_back(L'{');
+            if (pretty) {
+                out.push_back(L'\n');
+            }
+            for (size_t i = 0; i < val.objVal.size(); i++) {
+                writeIndent(indent + 1);
+                AppendJsonEscapedString(out, val.objVal[i].first);
+                out += pretty ? L": " : L":";
+                SerializeJsonImpl(val.objVal[i].second, out, pretty,
+                                  indent + 1);
+                if (i + 1 < val.objVal.size()) {
+                    out.push_back(L',');
+                }
+                if (pretty) {
+                    out.push_back(L'\n');
+                }
+            }
+            writeIndent(indent);
+            out.push_back(L'}');
+            break;
+    }
+}
+
+// Serialize a JsonValue to a UTF-16 JSON string
+static std::wstring SerializeJson(JsonValue const& val, bool pretty = true) {
+    std::wstring out;
+    out.reserve(1024);
+    SerializeJsonImpl(val, out, pretty, 0);
+    return out;
 }
 
 // ============================================================================
@@ -1749,7 +2378,7 @@ static std::vector<HWND> GetFileExplorerWnds() {
 // ============================================================================
 
 // Sentinel characters preventing '%' in real filenames from triggering
-// secondary token passes
+// secondary passes
 static constexpr WCHAR kLiteralPercentSentinel = L'\x01';
 static constexpr WCHAR kValuePercentSentinel = L'\x02';
 
@@ -1857,7 +2486,7 @@ static std::wstring BuildParameters(std::wstring parameters,
     ReplacePlaceholder(parameters, L"%folders%", formattedFolders);
 
     // Expand %base%, %basename%, and %file_name% (single bare %base% stays
-    // unquoted for composite paths)
+    // unquoted for paths)
     if (parameters.find(L"%base%") != std::wstring::npos ||
         parameters.find(L"%basename%") != std::wstring::npos ||
         parameters.find(L"%file_name%") != std::wstring::npos) {
@@ -2759,6 +3388,11 @@ static void OnActionInvoked(
     HWND hWnd = GetExplorerWindowForElement(elementForWindow);
     std::wstring_view cmd = item.command;
 
+    if (IsCommandMatch(cmd, L"Settings")) {
+        OpenSettingsGui(hWnd);
+        return;
+    }
+
     if (IsCommandMatch(cmd, L"TogglePreview")) {
         SendExplorerPaneToggleShortcut(false);
         return;
@@ -2807,7 +3441,7 @@ static void OnActionInvoked(
 }
 
 // ============================================================================
-// Icon Extraction, Premultiplied Bitmap Decoding & Theme-Aware Caching
+// Icon Extraction, Premultiplied Bitmap Decoding, PNG Encoder & Theme Caching
 // ============================================================================
 
 // Premultiplied BGRA pixel buffer decoded from HICON, HBITMAP, or shell
@@ -3085,7 +3719,50 @@ static winrt::Microsoft::UI::Xaml::Media::ImageSource CreateImageSource(
     return nullptr;
 }
 
-// Parse a single literal glyph character or hex codepoint string (e.g. "E713")
+// Normalize optional glyph prefixes (\uE7AC, uE7AC, U+E7AC, 0xE7AC, &#xE7AC;)
+// to 4 hex digits
+static bool TryExtractHexGlyphCode(std::wstring_view raw,
+                                   unsigned long* outCode = nullptr) {
+    while (!raw.empty() && iswspace(raw.front())) {
+        raw.remove_prefix(1);
+    }
+    while (!raw.empty() && iswspace(raw.back())) {
+        raw.remove_suffix(1);
+    }
+    if (raw.size() >= 4 && _wcsnicmp(raw.data(), L"&#x", 3) == 0 &&
+        raw.back() == L';') {
+        raw.remove_prefix(3);
+        raw.remove_suffix(1);
+    } else if (raw.size() >= 2 && (_wcsnicmp(raw.data(), L"\\u", 2) == 0 ||
+                                   _wcsnicmp(raw.data(), L"u+", 2) == 0 ||
+                                   _wcsnicmp(raw.data(), L"0x", 2) == 0)) {
+        raw.remove_prefix(2);
+    } else if (raw.size() == 5 &&
+               (raw.front() == L'u' || raw.front() == L'U')) {
+        raw.remove_prefix(1);
+    }
+
+    if (raw.empty() || raw.size() > 4) {
+        return false;
+    }
+    for (WCHAR c : raw) {
+        if (!iswxdigit(c)) {
+            return false;
+        }
+    }
+    std::wstring hexStr(raw);
+    unsigned long parsed = wcstoul(hexStr.c_str(), nullptr, 16);
+    if (parsed == 0 || parsed > 0xFFFF) {
+        return false;
+    }
+    if (outCode) {
+        *outCode = parsed;
+    }
+    return true;
+}
+
+// Parse a single literal glyph character or hex codepoint string (e.g. "E713"
+// or "\uE7AC")
 static std::wstring ParseGlyphSetting(PCWSTR glyphSetting) {
     if (!glyphSetting[0]) {
         return std::wstring();
@@ -3093,23 +3770,18 @@ static std::wstring ParseGlyphSetting(PCWSTR glyphSetting) {
     if (!glyphSetting[1]) {
         return std::wstring(1, glyphSetting[0]);
     }
-    for (PCWSTR p = glyphSetting; *p; p++) {
-        if (!iswxdigit(*p)) {
-            Wh_Log(L"%s is not a glyph code point", glyphSetting);
-            return std::wstring();
-        }
-    }
-    unsigned long parsed = wcstoul(glyphSetting, nullptr, 16);
-    if (parsed > 0 && parsed <= 0xFFFF) {
+    unsigned long parsed = 0;
+    if (TryExtractHexGlyphCode(glyphSetting, &parsed)) {
         return std::wstring(1, static_cast<WCHAR>(parsed));
     }
+    Wh_Log(L"%s is not a glyph code point", glyphSetting);
     return std::wstring();
 }
 
 // Detect whether an icon setting string represents a file/shell path or
 // executable name
 static bool LooksLikeIconPath(std::wstring const& iconSetting) {
-    if (iconSetting.empty()) {
+    if (iconSetting.empty() || TryExtractHexGlyphCode(iconSetting)) {
         return false;
     }
     if (iconSetting.front() == L'@' ||
@@ -3131,16 +3803,17 @@ static bool LooksLikeIconPath(std::wstring const& iconSetting) {
            lower.ends_with(L".bmp") || lower.ends_with(L".svg");
 }
 
-// Try creating a WinUI ImageIcon directly for raster/vector image files (.png,
-// .jpg, .bmp, .svg)
-static winrt::Microsoft::UI::Xaml::Controls::IconElement
-TryCreateDirectImageFileIcon(std::wstring const& rawPath) try {
+// Strip optional leading `@`, expand `%ENV%`, and split a trailing numeric
+// `,index` suffix
+static std::wstring NormalizeIconPathAndIndex(std::wstring const& rawPath,
+                                              int* outIconIndex = nullptr) {
     std::wstring cleaned = TrimWhitespaceAndQuotes(rawPath);
     if (!cleaned.empty() && cleaned.front() == L'@') {
         cleaned = TrimWhitespaceAndQuotes(cleaned.substr(1));
     }
 
     std::wstring expanded = ExpandEnvVars(cleaned);
+    int parsedIndex = 0;
     size_t comma = expanded.rfind(L',');
     if (comma != std::wstring::npos && comma + 1 < expanded.size()) {
         std::wstring idxPart =
@@ -3154,9 +3827,22 @@ TryCreateDirectImageFileIcon(std::wstring const& rawPath) try {
             }
         }
         if (isNumber) {
+            parsedIndex = _wtoi(idxPart.c_str());
             expanded = TrimWhitespaceAndQuotes(expanded.substr(0, comma));
         }
     }
+
+    if (outIconIndex) {
+        *outIconIndex = parsedIndex;
+    }
+    return expanded;
+}
+
+// Try creating a WinUI ImageIcon directly for raster/vector image files (.png,
+// .jpg, .bmp, .svg)
+static winrt::Microsoft::UI::Xaml::Controls::IconElement
+TryCreateDirectImageFileIcon(std::wstring const& rawPath) try {
+    std::wstring expanded = NormalizeIconPathAndIndex(rawPath);
     std::wstring lower = ToLower(expanded);
     bool isSvg = lower.ends_with(L".svg");
     bool isRaster = lower.ends_with(L".png") || lower.ends_with(L".jpg") ||
@@ -3192,7 +3878,7 @@ TryCreateDirectImageFileIcon(std::wstring const& rawPath) try {
 }
 
 // Extract an icon by negative resource ID directly via LoadLibraryExW (fixes
-// ExtractIconExW -1 quirk)
+// ExtractIconExW -1)
 static HICON LoadIconByNegativeResourceId(std::wstring const& modulePath,
                                           int negResourceId) {
     if (negResourceId >= 0 || negResourceId == INT_MIN) {
@@ -3220,32 +3906,8 @@ static HICON LoadIconByNegativeResourceId(std::wstring const& modulePath,
 // Load an HICON from a path with optional leading `@` and `,index` (supports
 // negative IDs)
 static HICON LoadIconFromPath(std::wstring const& iconPath) {
-    std::wstring cleaned = TrimWhitespaceAndQuotes(iconPath);
-    if (!cleaned.empty() && cleaned.front() == L'@') {
-        cleaned = TrimWhitespaceAndQuotes(cleaned.substr(1));
-    }
-
-    std::wstring expanded = ExpandEnvVars(cleaned);
     int iconIndex = 0;
-    size_t comma = expanded.rfind(L',');
-    if (comma != std::wstring::npos && comma + 1 < expanded.size()) {
-        std::wstring idxPart =
-            TrimWhitespaceAndQuotes(expanded.substr(comma + 1));
-        bool isNumber = !idxPart.empty();
-        for (size_t i = 0; i < idxPart.size(); i++) {
-            WCHAR c = idxPart[i];
-            if ((c < L'0' || c > L'9') && !(i == 0 && c == L'-')) {
-                isNumber = false;
-                break;
-            }
-        }
-        if (isNumber) {
-            iconIndex = _wtoi(idxPart.c_str());
-            expanded.resize(comma);
-        }
-    }
-
-    expanded = TrimWhitespaceAndQuotes(expanded);
+    std::wstring expanded = NormalizeIconPathAndIndex(iconPath, &iconIndex);
     expanded = ResolveAppExecutionAlias(ResolveCommandPath(expanded));
 
     if (iconIndex < 0) {
@@ -3356,6 +4018,165 @@ static std::shared_ptr<DecodedIcon> GetIcon(std::wstring const& iconSetting,
         .first->second;
 }
 
+// Zero-dependency IEEE CRC-32 for PNG chunk checksums
+static uint32_t ComputeCrc32(const uint8_t* data, size_t len) {
+    uint32_t crc = 0xFFFFFFFFu;
+    for (size_t i = 0; i < len; i++) {
+        crc ^= data[i];
+        for (int b = 0; b < 8; b++) {
+            crc = (crc & 1u) ? ((crc >> 1) ^ 0xEDB88320u) : (crc >> 1);
+        }
+    }
+    return crc ^ 0xFFFFFFFFu;
+}
+
+// Encode a DecodedIcon (premultiplied BGRA) into a standard RGBA PNG for the
+// GUI preview
+static bool EncodeDecodedIconToPng(DecodedIcon const& icon,
+                                   std::vector<uint8_t>& outPng) {
+    if (icon.empty() || icon.width <= 0 || icon.height <= 0) {
+        return false;
+    }
+
+    auto appendBe32 = [](std::vector<uint8_t>& dst, uint32_t v) {
+        dst.push_back(static_cast<uint8_t>((v >> 24) & 0xFF));
+        dst.push_back(static_cast<uint8_t>((v >> 16) & 0xFF));
+        dst.push_back(static_cast<uint8_t>((v >> 8) & 0xFF));
+        dst.push_back(static_cast<uint8_t>(v & 0xFF));
+    };
+
+    auto appendChunk = [&](std::vector<uint8_t>& dst, const char type[4],
+                           const uint8_t* data, size_t len) {
+        appendBe32(dst, static_cast<uint32_t>(len));
+        size_t crcStart = dst.size();
+        dst.insert(dst.end(), reinterpret_cast<const uint8_t*>(type),
+                   reinterpret_cast<const uint8_t*>(type) + 4);
+        if (data && len > 0) {
+            dst.insert(dst.end(), data, data + len);
+        }
+        uint32_t crc =
+            ComputeCrc32(dst.data() + crcStart, dst.size() - crcStart);
+        appendBe32(dst, crc);
+    };
+
+    const size_t w = static_cast<size_t>(icon.width);
+    const size_t h = static_cast<size_t>(icon.height);
+    std::vector<uint8_t> raw;
+    raw.reserve(h * (1 + w * 4));
+
+    for (size_t y = 0; y < h; y++) {
+        raw.push_back(0x00);  // PNG filter type 0 (None)
+        for (size_t x = 0; x < w; x++) {
+            size_t idx = (y * w + x) * 4;
+            uint8_t b = icon.pixels[idx + 0];
+            uint8_t g = icon.pixels[idx + 1];
+            uint8_t r = icon.pixels[idx + 2];
+            uint8_t a = icon.pixels[idx + 3];
+            if (a > 0 && a < 255) {
+                r = static_cast<uint8_t>(
+                    std::min<unsigned int>(255u, (r * 255u + a / 2u) / a));
+                g = static_cast<uint8_t>(
+                    std::min<unsigned int>(255u, (g * 255u + a / 2u) / a));
+                b = static_cast<uint8_t>(
+                    std::min<unsigned int>(255u, (b * 255u + a / 2u) / a));
+            }
+            raw.push_back(r);
+            raw.push_back(g);
+            raw.push_back(b);
+            raw.push_back(a);
+        }
+    }
+
+    // Wrap raw scanlines in valid zlib stored blocks (no external zlib
+    // dependency)
+    std::vector<uint8_t> zbuf;
+    zbuf.reserve(raw.size() + 32);
+    zbuf.push_back(0x78);
+    zbuf.push_back(0x01);
+
+    size_t offset = 0;
+    while (offset < raw.size()) {
+        size_t chunkLen = std::min<size_t>(65535, raw.size() - offset);
+        bool isFinal = (offset + chunkLen == raw.size());
+        zbuf.push_back(isFinal ? 0x01 : 0x00);
+        uint16_t len16 = static_cast<uint16_t>(chunkLen);
+        uint16_t nlen16 = static_cast<uint16_t>(~len16);
+        zbuf.push_back(static_cast<uint8_t>(len16 & 0xFF));
+        zbuf.push_back(static_cast<uint8_t>((len16 >> 8) & 0xFF));
+        zbuf.push_back(static_cast<uint8_t>(nlen16 & 0xFF));
+        zbuf.push_back(static_cast<uint8_t>((nlen16 >> 8) & 0xFF));
+        zbuf.insert(zbuf.end(), raw.begin() + offset,
+                    raw.begin() + offset + chunkLen);
+        offset += chunkLen;
+    }
+
+    uint32_t s1 = 1;
+    uint32_t s2 = 0;
+    for (uint8_t byteVal : raw) {
+        s1 = (s1 + byteVal) % 65521u;
+        s2 = (s2 + s1) % 65521u;
+    }
+    appendBe32(zbuf, (s2 << 16) | s1);
+
+    outPng.clear();
+    outPng.reserve(zbuf.size() + 64);
+    static constexpr uint8_t kPngSig[8] = {0x89, 'P',  'N',  'G',
+                                           0x0D, 0x0A, 0x1A, 0x0A};
+    outPng.insert(outPng.end(), kPngSig, kPngSig + 8);
+
+    std::vector<uint8_t> ihdr;
+    ihdr.reserve(13);
+    appendBe32(ihdr, static_cast<uint32_t>(w));
+    appendBe32(ihdr, static_cast<uint32_t>(h));
+    ihdr.push_back(8);  // 8-bit channels
+    ihdr.push_back(6);  // RGBA
+    ihdr.push_back(0);
+    ihdr.push_back(0);
+    ihdr.push_back(0);
+
+    appendChunk(outPng, "IHDR", ihdr.data(), ihdr.size());
+    appendChunk(outPng, "IDAT", zbuf.data(), zbuf.size());
+    appendChunk(outPng, "IEND", nullptr, 0);
+    return true;
+}
+
+// Read up to maxBytes from a local file into memory safely
+static bool TryReadFileBytesLimited(std::wstring const& filePath,
+                                    size_t maxBytes,
+                                    std::vector<uint8_t>& outBytes) {
+    HANDLE hFile = CreateFileW(filePath.c_str(), GENERIC_READ,
+                               FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                               OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (hFile == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+
+    LARGE_INTEGER fileSize{};
+    bool ok = false;
+    if (GetFileSizeEx(hFile, &fileSize) && fileSize.QuadPart > 0 &&
+        static_cast<uint64_t>(fileSize.QuadPart) <= maxBytes) {
+        outBytes.resize(static_cast<size_t>(fileSize.QuadPart));
+        DWORD totalRead = 0;
+        while (totalRead < outBytes.size()) {
+            DWORD chunk = 0;
+            if (!ReadFile(hFile, outBytes.data() + totalRead,
+                          static_cast<DWORD>(outBytes.size() - totalRead),
+                          &chunk, nullptr) ||
+                chunk == 0) {
+                break;
+            }
+            totalRead += chunk;
+        }
+        ok = (totalRead == outBytes.size());
+        if (!ok) {
+            outBytes.clear();
+        }
+    }
+
+    CloseHandle(hFile);
+    return ok;
+}
+
 // Construct a Segoe Fluent Icons FontIcon element for a Unicode glyph string
 static winrt::Microsoft::UI::Xaml::Controls::IconElement CreateGlyphIcon(
     PCWSTR glyph) {
@@ -3411,6 +4232,53 @@ static std::wstring ResolveThemedIconString(
     return IsDarkThemeActive(theme) ? darkTheme : lightTheme;
 }
 
+// Resolve an icon to PNG/SVG/raster bytes for the local Settings GUI preview
+// endpoint
+static bool TryResolveIconHttpBytes(std::wstring const& rawIconSetting,
+                                    std::wstring const& command,
+                                    bool isDark,
+                                    std::vector<uint8_t>& outBytes,
+                                    std::string& outContentType) {
+    auto theme = isDark ? winrt::Microsoft::UI::Xaml::ElementTheme::Dark
+                        : winrt::Microsoft::UI::Xaml::ElementTheme::Light;
+    std::wstring effectiveSetting =
+        ResolveThemedIconString(rawIconSetting, theme);
+    bool isPath =
+        !effectiveSetting.empty() && LooksLikeIconPath(effectiveSetting);
+
+    if (isPath) {
+        std::wstring expanded = NormalizeIconPathAndIndex(effectiveSetting);
+        std::wstring lower = ToLower(expanded);
+        const char* directMime = nullptr;
+        if (lower.ends_with(L".svg")) {
+            directMime = "image/svg+xml";
+        } else if (lower.ends_with(L".png")) {
+            directMime = "image/png";
+        } else if (lower.ends_with(L".jpg") || lower.ends_with(L".jpeg")) {
+            directMime = "image/jpeg";
+        } else if (lower.ends_with(L".bmp")) {
+            directMime = "image/bmp";
+        }
+
+        if (directMime &&
+            TryReadFileBytesLimited(expanded, 2 * 1024 * 1024, outBytes)) {
+            outContentType = directMime;
+            return true;
+        }
+    }
+
+    if (isPath || (effectiveSetting.empty() && !IsShellClsidCommand(command) &&
+                   !IsInternalCommand(command))) {
+        auto decoded = GetIcon(effectiveSetting, command);
+        if (decoded && !decoded->empty() &&
+            EncodeDecodedIconToPng(*decoded, outBytes)) {
+            outContentType = "image/png";
+            return true;
+        }
+    }
+    return false;
+}
+
 // Build an ImageIcon or FontIcon for an item, returning nullptr if neither
 // resolves
 static winrt::Microsoft::UI::Xaml::Controls::IconElement TryCreateIconElement(
@@ -3460,7 +4328,9 @@ static winrt::Microsoft::UI::Xaml::Controls::IconElement MakeCommandButtonIcon(
     PCWSTR defaultGlyph = L"\uE783";
     std::wstring_view cmd = item.command;
 
-    if (IsCommandMatch(cmd, L"OpenWith")) {
+    if (IsCommandMatch(cmd, L"Settings")) {
+        defaultGlyph = L"\uE713";
+    } else if (IsCommandMatch(cmd, L"OpenWith")) {
         defaultGlyph = L"\uE7AC";
     } else if (IsCommandMatch(cmd, L"TogglePreview")) {
         defaultGlyph = L"\uE8A1";
@@ -4135,8 +5005,6 @@ static std::shared_ptr<HostedShellMenuSession> PopulateHostedShellMenu(
                 HRESULT qcmHr = session->contextMenu->QueryContextMenu(
                     session->hMenu, 0, kShellMenuCmdFirst, kShellMenuCmdLast,
                     CMF_NORMAL | CMF_EXPLORE);
-                // Inspect actual HMENU count so non-strict handlers returning
-                // S_OK (0) still work
                 if (SUCCEEDED(qcmHr) && GetMenuItemCount(session->hMenu) > 0) {
                     HMENU menuToWalk = session->hMenu;
                     if (HMENU unwrapped = FindSingleUnwrappableSubMenu(
@@ -4184,8 +5052,6 @@ static std::shared_ptr<HostedShellMenuSession> PopulateHostedShellMenu(
                     return session;
                 }
             } else {
-                // Single root command without sub-items: render directly with
-                // tooltip and check state
                 PWSTR rawTitle = nullptr;
                 std::wstring fullTitle;
                 if (SUCCEEDED(expCmd->GetTitle(session->shellItems.get(),
@@ -4509,8 +5375,6 @@ static void ApplyCustomLabel(
     entry.identifiedIndex = defaultButtonIndex;
     entry.hasIdentifiedIndex = true;
 
-    // Save original label, automation name, label position, and compact state
-    // once
     if (!entry.hasOriginalLabel) {
         winrt::hstring currentLabel = button.Label();
         if (currentLabel != overrideLabel) {
@@ -4532,8 +5396,6 @@ static void ApplyCustomLabel(
         entry.hasOriginalIsCompact = true;
     }
 
-    // Track all three DependencyProperty callbacks for deterministic cleanup on
-    // unload
     if (!entry.watchedLabel) {
         entry.labelToken = button.RegisterPropertyChangedCallback(
             winrt::Microsoft::UI::Xaml::Controls::AppBarButton::LabelProperty(),
@@ -5103,7 +5965,7 @@ static void ForgetManagedElementsForCurrentThread() {
 }
 
 // ============================================================================
-// Custom Toolbar Buttons, Dynamic Dropdown Menus & Shell-Hosted Flyouts
+// Custom Toolbar Buttons, Settings Gear Button, Dynamic Menus & Shell Flyouts
 // ============================================================================
 
 // Check whether a CommandBar element was created by this mod
@@ -5291,6 +6153,44 @@ static winrt::Microsoft::UI::Xaml::Controls::AppBarButton CreateBareButton(
     return button;
 }
 
+// Create the compact quick-access Settings gear button launching the offline
+// Settings GUI
+static winrt::Microsoft::UI::Xaml::Controls::AppBarButton
+CreateSettingsGearButton() {
+    std::wstring name = kButtonNamePrefix + L"_Settings";
+
+    winrt::Microsoft::UI::Xaml::Controls::AppBarButton button;
+    button.Name(name.c_str());
+    button.Label(L"Command Bar Settings");
+    button.LabelPosition(winrt::Microsoft::UI::Xaml::Controls::
+                             CommandBarLabelPosition::Collapsed);
+    button.Icon(CreateGlyphIcon(L"\uE713"));
+
+    winrt::Microsoft::UI::Xaml::Controls::ToolTipService::SetToolTip(
+        button, winrt::box_value(winrt::hstring{L"Command Bar Settings"}));
+
+    TrackRevoker(
+        button,
+        button.Click(
+            winrt::auto_revoke,
+            [](winrt::Windows::Foundation::IInspectable const& sender,
+               winrt::Microsoft::UI::Xaml::RoutedEventArgs const&) {
+                UiCallScope scope;
+                if (g_unloading) {
+                    return;
+                }
+                HWND hWnd = nullptr;
+                if (auto element =
+                        sender.try_as<
+                            winrt::Microsoft::UI::Xaml::FrameworkElement>()) {
+                    hWnd = GetExplorerWindowForElement(element);
+                }
+                OpenSettingsGui(hWnd);
+            }));
+
+    return button;
+}
+
 // Create a clickable single-action toolbar AppBarButton
 static winrt::Microsoft::UI::Xaml::Controls::AppBarButton CreateActionButton(
     ActionItem const& item,
@@ -5393,8 +6293,6 @@ static winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItemBase CreateMenuEntry(
                 AppendMenuEntries(item.subItems, subMenu.Items(), buildCtx);
             if (staticCount == 0 && nativeCount > 0 &&
                 subMenu.Items().Size() > 0) {
-                // Remove trailing separator if nested static entries produced
-                // nothing
                 if (subMenu.Items()
                         .GetAt(subMenu.Items().Size() - 1)
                         .try_as<winrt::Microsoft::UI::Xaml::Controls::
@@ -5405,7 +6303,6 @@ static winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItemBase CreateMenuEntry(
         }
 
         if (subMenu.Items().Size() == 0) {
-            // Preserve disabled submenu when disabledInsteadOfHidden is active
             if (!item.isEnabled) {
                 return subMenu;
             }
@@ -5540,8 +6437,6 @@ static std::vector<ActionItem> FilterAndResolveSubTree(
         if (!entry.subItems.empty()) {
             resolved.subItems = FilterAndResolveSubTree(
                 entry.subItems, ctx, summary, disabledInsteadOfHidden);
-            // Collapse empty non-shell submenus when every child was filtered
-            // out
             if (resolved.subItems.empty() && !hasShellHost) {
                 if (disabledInsteadOfHidden) {
                     resolved.isEnabled = false;
@@ -5638,8 +6533,6 @@ static winrt::Microsoft::UI::Xaml::Controls::AppBarButton CreateMenuButton(
                         g_settings.disabledInsteadOfHidden;
                 }
 
-                // Release prior menu items and COM shell sessions before
-                // rebuilding
                 flyout.Items().Clear();
                 activeSessions->clear();
 
@@ -5654,8 +6547,6 @@ static winrt::Microsoft::UI::Xaml::Controls::AppBarButton CreateMenuButton(
                     }
                 }
 
-                // Populate standalone native shell extension items first when
-                // configured
                 size_t nativeAppended = 0;
                 if (hasRootShellHost && activeView) {
                     if (auto session = PopulateHostedShellMenu(
@@ -5665,8 +6556,6 @@ static winrt::Microsoft::UI::Xaml::Controls::AppBarButton CreateMenuButton(
                     }
                 }
 
-                // Filter and resolve static child items (and any nested
-                // shell:clsid submenus)
                 std::vector<ActionItem> resolvedList =
                     needsDynamicRefresh
                         ? FilterAndResolveSubTree(subItems, ctx, summary,
@@ -5686,8 +6575,6 @@ static winrt::Microsoft::UI::Xaml::Controls::AppBarButton CreateMenuButton(
                     size_t staticAppended = AppendMenuEntries(
                         resolvedList, flyout.Items(), buildCtx);
 
-                    // Strip trailing divider if nested submenus all resolved
-                    // empty
                     if (staticAppended == 0 && nativeAppended > 0 &&
                         flyout.Items().Size() > 0) {
                         if (flyout.Items()
@@ -5719,8 +6606,6 @@ static winrt::Microsoft::UI::Xaml::Controls::AppBarButton CreateMenuButton(
                         winrt::Microsoft::UI::Xaml::Controls::MenuFlyout>());
             }));
 
-    // Defer COM shell session teardown until after any pending item Click
-    // handler runs
     if (needsDynamicRefresh) {
         TrackRevoker(
             menu,
@@ -5772,8 +6657,8 @@ static winrt::Microsoft::UI::Xaml::Controls::AppBarButton CreateMenuButton(
     return button;
 }
 
-// Inject configured custom buttons, menus, and separators into the target
-// CommandBar
+// Inject configured custom buttons, menus, separators, and optional Settings
+// gear button
 static void EnsureActionButtons(
     winrt::Microsoft::UI::Xaml::Controls::CommandBar const& commandBar) {
     if (g_unloading || HasOurElements(commandBar)) {
@@ -5782,19 +6667,22 @@ static void EnsureActionButtons(
 
     bool openMenuOnHover;
     int menuHoverDelay;
+    bool showSettingsButton;
     std::vector<ActionItem> items;
     {
         std::lock_guard<std::mutex> lock(g_settings.mutex);
         openMenuOnHover = g_settings.openMenuOnHover;
         menuHoverDelay = g_settings.menuHoverDelay;
+        showSettingsButton = g_settings.showSettingsButton;
         items = g_settings.items;
     }
 
-    if (items.empty()) {
+    if (items.empty() && !showSettingsButton) {
         return;
     }
 
-    Wh_Log(L"Adding %zu items to command bar", items.size());
+    Wh_Log(L"Adding %zu items%s to command bar", items.size(),
+           showSettingsButton ? L" (+ Settings button)" : L"");
     auto commands = commandBar.PrimaryCommands();
     winrt::Microsoft::UI::Xaml::ElementTheme theme = commandBar.ActualTheme();
 
@@ -5847,6 +6735,10 @@ static void EnsureActionButtons(
                         kButtonNamePrefix + L"_Sep_" + std::to_wstring(i));
                 }
             }
+
+            if (showSettingsButton) {
+                commands.InsertAt(insertIndex++, CreateSettingsGearButton());
+            }
         } else {
             for (size_t i = 0; i < items.size(); i++) {
                 auto const& item = items[i];
@@ -5869,6 +6761,10 @@ static void EnsureActionButtons(
                     appendSeparatorSafe(kButtonNamePrefix + L"_Sep_" +
                                         std::to_wstring(i));
                 }
+            }
+
+            if (showSettingsButton) {
+                commands.Append(CreateSettingsGearButton());
             }
         }
     } catch (...) {
@@ -5894,7 +6790,6 @@ static void UpdateDynamicButtonStates(
         return;
     }
 
-    // Use lightweight zero-I/O context on the UI thread when none was supplied
     ExplorerContext localContext;
     if (!optContext) {
         if (auto sv = GetActiveShellView(hExplorerWnd)) {
@@ -5927,7 +6822,6 @@ static void UpdateDynamicButtonStates(
     auto commands = commandBar.PrimaryCommands();
     uint32_t count = commands.Size();
 
-    // Collect our custom buttons and separators in a single O(C) scan
     struct CustomButtonRef {
         winrt::Microsoft::UI::Xaml::Controls::AppBarButton button{nullptr};
         int itemIndex = -1;
@@ -6202,8 +7096,6 @@ static void StartSelectionTimerIfNeeded(
                 return;
             }
 
-            // Detect visible ShellTabWindowClass so tab switches refresh
-            // cachedBrowser immediately
             HWND hActiveTab = FindActiveTabWindow(hWnd);
             if (hActiveTab != currentEntry->cachedTabWnd ||
                 !currentEntry->cachedBrowser) {
@@ -6248,8 +7140,6 @@ static void StartSelectionTimerIfNeeded(
 
             fv->GetFocusedItem(&focused);
 
-            // Include selection item names (and folder name if labels use
-            // tokens) to catch F2 renames
             std::wstring fingerprint =
                 ComputeSelectionFingerprint(view.get(), count);
             if (anyLabelHasTokens) {
@@ -6983,7 +7873,7 @@ static HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName,
 }
 
 // ============================================================================
-// Cross-Thread Window Dispatch & O(N log N) Hierarchical Settings Loader
+// Cross-Thread Window Dispatch & Multi-Window Live Refresh
 // ============================================================================
 
 using RunFromWindowThreadProc_t = void(WINAPI*)(PVOID parameter);
@@ -7035,55 +7925,210 @@ static bool RunFromWindowThread(HWND hWnd,
     return true;
 }
 
-// Parse Windhawk settings and construct sorted dropdown menu trees in O(N log
-// N)
-static void LoadSettings() {
-    ClearIconCache();
+// Refresh custom buttons and built-in visibility across every open File
+// Explorer window
+static void RefreshAllExplorerWindows() {
+    if (g_unloading) {
+        return;
+    }
+    for (HWND hWnd : GetFileExplorerWnds()) {
+        RunFromWindowThread(
+            hWnd, [](PVOID) { RefreshButtonsForCurrentThread(); }, nullptr);
+    }
+}
 
-    std::lock_guard<std::mutex> lock(g_settings.mutex);
+// ============================================================================
+// Hierarchical Tree Builder, Atomic JSON Persistence & Windhawk Settings Bridge
+// ============================================================================
 
-    g_settings.placeOnSecondaryBar =
-        Wh_GetIntSetting(L"placeOnSecondaryBar") != 0;
-    g_settings.disabledInsteadOfHidden =
+// Detached snapshot of all mod configuration fields for thread-safe JSON/GUI
+// I/O
+struct ConfigSnapshot {
+    bool showSettingsButton = true;
+    bool placeOnSecondaryBar = true;
+    bool disabledInsteadOfHidden = false;
+    bool openMenuOnHover = false;
+    int menuHoverDelay = 400;
+    std::vector<ActionItem> flatItems;
+    bool hideDefaultButtons[kDefaultButtonCount] = {};
+    bool hideSeparatorAfterButton[kDefaultButtonCount] = {};
+    bool hideMoreButton = false;
+    std::wstring customLabels[kDefaultButtonCount];
+};
+
+// Construct sorted dropdown menu trees from a flat item list in O(N log N)
+static std::vector<ActionItem> BuildItemHierarchy(
+    std::vector<ActionItem> const& flatItems) {
+    std::unordered_map<std::wstring, std::vector<size_t>> childrenByParent;
+    std::unordered_set<std::wstring> validMenuIds;
+
+    for (size_t i = 0; i < flatItems.size(); i++) {
+        auto const& item = flatItems[i];
+        if (item.isMenu || IsShellClsidCommand(item.command)) {
+            validMenuIds.insert(ToLower(item.id));
+        }
+        if (!item.parent.empty()) {
+            childrenByParent[ToLower(item.parent)].push_back(i);
+        }
+    }
+
+    std::vector<ActionItem> rootItems;
+    std::vector<bool> attachedItemIndices(flatItems.size(), false);
+    for (size_t i = 0; i < flatItems.size(); i++) {
+        if (flatItems[i].parent.empty()) {
+            ActionItem copy = flatItems[i];
+            copy.subItems.clear();
+            rootItems.push_back(std::move(copy));
+            attachedItemIndices[i] = true;
+        }
+    }
+
+    std::stable_sort(rootItems.begin(), rootItems.end(),
+                     [](const ActionItem& a, const ActionItem& b) {
+                         return a.order < b.order;
+                     });
+
+    std::unordered_set<std::wstring> activeAncestors;
+    std::function<void(ActionItem&, size_t)> attachChildren =
+        [&](ActionItem& node, size_t depth) {
+            if ((!node.isMenu && !IsShellClsidCommand(node.command)) ||
+                depth >= kMaxMenuHierarchyDepth) {
+                return;
+            }
+
+            std::wstring lowerId = ToLower(node.id);
+            auto mapIt = childrenByParent.find(lowerId);
+            if (mapIt == childrenByParent.end()) {
+                return;
+            }
+
+            activeAncestors.insert(lowerId);
+            for (size_t childIdx : mapIt->second) {
+                const auto& candidate = flatItems[childIdx];
+                if ((candidate.isMenu ||
+                     IsShellClsidCommand(candidate.command)) &&
+                    activeAncestors.contains(ToLower(candidate.id))) {
+                    Wh_Log(
+                        L"Warning: Skipping cyclic menu reference '%s' -> '%s'",
+                        node.id.c_str(), candidate.id.c_str());
+                    continue;
+                }
+
+                attachedItemIndices[childIdx] = true;
+                ActionItem child = candidate;
+                child.subItems.clear();
+                attachChildren(child, depth + 1);
+                node.subItems.push_back(std::move(child));
+            }
+
+            std::stable_sort(node.subItems.begin(), node.subItems.end(),
+                             [](const ActionItem& a, const ActionItem& b) {
+                                 return a.order < b.order;
+                             });
+
+            activeAncestors.erase(lowerId);
+        };
+
+    for (auto& root : rootItems) {
+        attachChildren(root, 0);
+    }
+
+    for (size_t i = 0; i < flatItems.size(); i++) {
+        if (!flatItems[i].parent.empty() && !attachedItemIndices[i]) {
+            const auto& item = flatItems[i];
+            if (validMenuIds.find(ToLower(item.parent)) == validMenuIds.end()) {
+                Wh_Log(
+                    L"Warning: Item '%s' references unknown or non-menu parent "
+                    L"ID '%s' - item will not be visible",
+                    item.id.c_str(), item.parent.c_str());
+            } else {
+                Wh_Log(
+                    L"Warning: Item '%s' (parent '%s') is unreachable from the "
+                    L"root toolbar (disconnected cycle or depth > %zu) - item "
+                    L"will not be visible",
+                    item.id.c_str(), item.parent.c_str(),
+                    kMaxMenuHierarchyDepth);
+            }
+        }
+    }
+
+    return rootItems;
+}
+
+// Resolve %LOCALAPPDATA%\DynamicExplorerCommandBar directory path
+static std::wstring GetConfigDirectoryPath() {
+    PWSTR localAppData = nullptr;
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr,
+                                       &localAppData)) &&
+        localAppData) {
+        std::wstring dir =
+            std::wstring(localAppData) + L"\\DynamicExplorerCommandBar";
+        CoTaskMemFree(localAppData);
+        return dir;
+    }
+
+    WCHAR envBuf[MAX_PATH * 2];
+    DWORD len =
+        GetEnvironmentVariableW(L"LOCALAPPDATA", envBuf, ARRAYSIZE(envBuf));
+    if (len > 0 && len < ARRAYSIZE(envBuf)) {
+        return std::wstring(envBuf) + L"\\DynamicExplorerCommandBar";
+    }
+    return L"";
+}
+
+// Resolve %LOCALAPPDATA%\DynamicExplorerCommandBar\config.json file path
+static std::wstring GetConfigFilePath() {
+    std::wstring dir = GetConfigDirectoryPath();
+    return dir.empty() ? L"" : (dir + L"\\config.json");
+}
+
+// Read all settings directly from Windhawk's native settings storage
+static ConfigSnapshot ReadWindhawkSettingsSnapshot(
+    bool* outUseGuiJson = nullptr) {
+    ConfigSnapshot snap;
+
+    auto srcSetting = WindhawkUtils::StringSetting::make(L"configSource");
+    bool useGui = (_wcsicmp(srcSetting.get(), L"windhawk") != 0);
+    if (outUseGuiJson) {
+        *outUseGuiJson = useGui;
+    }
+
+    snap.showSettingsButton = Wh_GetIntSetting(L"showSettingsButton") != 0;
+    snap.placeOnSecondaryBar = Wh_GetIntSetting(L"placeOnSecondaryBar") != 0;
+    snap.disabledInsteadOfHidden =
         Wh_GetIntSetting(L"disabledInsteadOfHidden") != 0;
 
     for (int i = 0; i < kDefaultButtonCount; i++) {
-        g_settings.hideDefaultButtons[i] =
+        snap.hideDefaultButtons[i] =
             Wh_GetIntSetting(L"hideDefaultButtons.%s",
                              kDefaultButtons[i].settingKey) != 0;
     }
 
-    g_settings.hideMoreButton =
+    snap.hideMoreButton =
         Wh_GetIntSetting(L"hideDefaultButtons.moreOptions") != 0;
 
-    memset(g_settings.hideSeparatorAfterButton, 0,
-           sizeof(g_settings.hideSeparatorAfterButton));
-    g_settings.hideSeparatorAfterButton[kNewButtonIndex] =
+    memset(snap.hideSeparatorAfterButton, 0,
+           sizeof(snap.hideSeparatorAfterButton));
+    snap.hideSeparatorAfterButton[kNewButtonIndex] =
         Wh_GetIntSetting(L"hideDefaultButtons.separatorAfterNew") != 0;
-    g_settings.hideSeparatorAfterButton[kDeleteButtonIndex] =
+    snap.hideSeparatorAfterButton[kDeleteButtonIndex] =
         Wh_GetIntSetting(L"hideDefaultButtons.separatorAfterDelete") != 0;
-    g_settings.hideSeparatorAfterButton[kViewButtonIndex] =
+    snap.hideSeparatorAfterButton[kViewButtonIndex] =
         Wh_GetIntSetting(L"hideDefaultButtons.separatorAfterView") != 0;
 
     for (int i = 0; i < kDefaultButtonCount; i++) {
         auto labelSetting = WindhawkUtils::StringSetting::make(
             L"systemButtonLabels.%s", kDefaultButtons[i].settingKey);
-        g_settings.customLabels[i] =
-            TrimWhitespaceAndQuotes(labelSetting.get());
+        snap.customLabels[i] = TrimWhitespaceAndQuotes(labelSetting.get());
     }
 
-    g_settings.openMenuOnHover =
-        Wh_GetIntSetting(L"menuHover.openOnHover") != 0;
+    snap.openMenuOnHover = Wh_GetIntSetting(L"menuHover.openOnHover") != 0;
     int menuHoverDelay = Wh_GetIntSetting(L"menuHover.delay");
-    g_settings.menuHoverDelay = menuHoverDelay >= 0 ? menuHoverDelay : 0;
+    snap.menuHoverDelay = menuHoverDelay >= 0 ? menuHoverDelay : 0;
 
-    std::vector<ActionItem> flatItems;
-    std::unordered_map<std::wstring, std::vector<size_t>> childrenByParent;
-    std::unordered_set<std::wstring> validMenuIds;
-
-    for (int i = 0; i < 200; i++) {
+    for (size_t i = 0; i < kMaxConfigItems; i++) {
         WCHAR prefix[64];
-        swprintf(prefix, ARRAYSIZE(prefix), L"items[%d]", i);
+        swprintf(prefix, ARRAYSIZE(prefix), L"items[%zu]", i);
 
         auto idSetting = WindhawkUtils::StringSetting::make(L"%s.id", prefix);
         auto cmdSetting =
@@ -7116,8 +8161,6 @@ static void LoadSettings() {
         item.icon =
             WindhawkUtils::StringSetting::make(L"%s.iconGlyph", prefix).get();
 
-        // Guard against NaN/Inf order values so std::stable_sort never sees
-        // invalid ordering
         auto orderSetting =
             WindhawkUtils::StringSetting::make(L"%s.order", prefix);
         double parsedOrder =
@@ -7131,100 +8174,4264 @@ static void LoadSettings() {
         item.separatorAfter =
             Wh_GetIntSetting(L"%s.separatorAfter", prefix) != 0;
 
-        size_t currentIndex = flatItems.size();
-        if (item.isMenu || IsShellClsidCommand(item.command)) {
-            validMenuIds.insert(ToLower(item.id));
-        }
-        if (!item.parent.empty()) {
-            childrenByParent[ToLower(item.parent)].push_back(currentIndex);
-        }
-        flatItems.push_back(std::move(item));
+        snap.flatItems.push_back(std::move(item));
     }
 
-    // Collect and sort top-level toolbar items while preserving list order on
-    // ties
-    std::vector<ActionItem> rootItems;
-    std::vector<bool> attachedItemIndices(flatItems.size(), false);
-    for (size_t i = 0; i < flatItems.size(); i++) {
-        if (flatItems[i].parent.empty()) {
-            rootItems.push_back(flatItems[i]);
-            attachedItemIndices[i] = true;
+    return snap;
+}
+
+// Convert a ConfigSnapshot into a JsonValue document (optionally including UI
+// metadata)
+static JsonValue SerializeConfigToJson(ConfigSnapshot const& cfg,
+                                       bool includeMeta = false,
+                                       bool loadedFromJson = false,
+                                       bool useGuiJson = true) {
+    JsonValue root = JsonValue::MakeObject();
+    root.Set(L"schemaVersion", JsonValue::MakeNumber(1));
+    root.Set(L"showSettingsButton",
+             JsonValue::MakeBool(cfg.showSettingsButton));
+    root.Set(L"placeOnSecondaryBar",
+             JsonValue::MakeBool(cfg.placeOnSecondaryBar));
+    root.Set(L"disabledInsteadOfHidden",
+             JsonValue::MakeBool(cfg.disabledInsteadOfHidden));
+
+    JsonValue menuHover = JsonValue::MakeObject();
+    menuHover.Set(L"openOnHover", JsonValue::MakeBool(cfg.openMenuOnHover));
+    menuHover.Set(L"delay", JsonValue::MakeNumber(cfg.menuHoverDelay));
+    root.Set(L"menuHover", std::move(menuHover));
+
+    JsonValue hideObj = JsonValue::MakeObject();
+    for (int i = 0; i < kDefaultButtonCount; i++) {
+        hideObj.Set(kDefaultButtons[i].settingKey,
+                    JsonValue::MakeBool(cfg.hideDefaultButtons[i]));
+    }
+    hideObj.Set(
+        L"separatorAfterNew",
+        JsonValue::MakeBool(cfg.hideSeparatorAfterButton[kNewButtonIndex]));
+    hideObj.Set(
+        L"separatorAfterDelete",
+        JsonValue::MakeBool(cfg.hideSeparatorAfterButton[kDeleteButtonIndex]));
+    hideObj.Set(
+        L"separatorAfterView",
+        JsonValue::MakeBool(cfg.hideSeparatorAfterButton[kViewButtonIndex]));
+    hideObj.Set(L"moreOptions", JsonValue::MakeBool(cfg.hideMoreButton));
+    root.Set(L"hideDefaultButtons", std::move(hideObj));
+
+    JsonValue labelsObj = JsonValue::MakeObject();
+    for (int i = 0; i < kDefaultButtonCount; i++) {
+        labelsObj.Set(kDefaultButtons[i].settingKey,
+                      JsonValue::MakeString(cfg.customLabels[i]));
+    }
+    root.Set(L"systemButtonLabels", std::move(labelsObj));
+
+    JsonValue itemsArr = JsonValue::MakeArray();
+    itemsArr.arrVal.reserve(cfg.flatItems.size());
+    for (auto const& item : cfg.flatItems) {
+        JsonValue obj = JsonValue::MakeObject();
+        obj.Set(L"type",
+                JsonValue::MakeString(item.isMenu ? L"menu" : L"button"));
+        obj.Set(L"id", JsonValue::MakeString(item.id));
+        obj.Set(L"parent", JsonValue::MakeString(item.parent));
+        obj.Set(L"order", JsonValue::MakeNumber(item.order));
+        obj.Set(L"command", JsonValue::MakeString(item.command));
+        obj.Set(L"parameters", JsonValue::MakeString(item.parameters));
+        obj.Set(L"matchExtensions",
+                JsonValue::MakeString(item.matchExtensions));
+        obj.Set(L"iconGlyph", JsonValue::MakeString(item.icon));
+        obj.Set(L"hideIcon", JsonValue::MakeBool(item.hideIcon));
+        obj.Set(L"showLabel", JsonValue::MakeBool(item.showLabel));
+        obj.Set(L"labelText", JsonValue::MakeString(item.labelText));
+        obj.Set(L"separatorBefore", JsonValue::MakeBool(item.separatorBefore));
+        obj.Set(L"separatorAfter", JsonValue::MakeBool(item.separatorAfter));
+        itemsArr.arrVal.push_back(std::move(obj));
+    }
+    root.Set(L"items", std::move(itemsArr));
+
+    if (includeMeta) {
+        JsonValue meta = JsonValue::MakeObject();
+        meta.Set(L"configPath", JsonValue::MakeString(GetConfigFilePath()));
+        meta.Set(L"loadedFromJson", JsonValue::MakeBool(loadedFromJson));
+        meta.Set(L"useGuiJson", JsonValue::MakeBool(useGuiJson));
+        meta.Set(L"isDarkTheme", JsonValue::MakeBool(IsDarkThemeActive()));
+        meta.Set(L"modVersion", JsonValue::MakeString(L"1.2.0"));
+        root.Set(L"_meta", std::move(meta));
+    }
+
+    return root;
+}
+
+// Parse a JsonValue config document into a ConfigSnapshot (clamps/defaults on
+// disk loads; keeps raw values when normalizeDefaults is false for API checks)
+static bool TryParseConfigFromJson(JsonValue const& root,
+                                   ConfigSnapshot& outCfg,
+                                   bool normalizeDefaults = true) {
+    if (root.type != JsonValue::Type::Object) {
+        return false;
+    }
+
+    ConfigSnapshot parsed;
+    parsed.showSettingsButton = root.GetBool(L"showSettingsButton", true);
+    parsed.placeOnSecondaryBar = root.GetBool(L"placeOnSecondaryBar", true);
+    parsed.disabledInsteadOfHidden =
+        root.GetBool(L"disabledInsteadOfHidden", false);
+
+    if (auto const* mh = root.Find(L"menuHover");
+        mh && mh->type == JsonValue::Type::Object) {
+        parsed.openMenuOnHover = mh->GetBool(L"openOnHover", false);
+        int delay = static_cast<int>(mh->GetNumber(L"delay", 400.0));
+        parsed.menuHoverDelay =
+            normalizeDefaults ? std::clamp(delay, 0, 5000) : delay;
+    }
+
+    if (auto const* hideObj = root.Find(L"hideDefaultButtons");
+        hideObj && hideObj->type == JsonValue::Type::Object) {
+        for (int i = 0; i < kDefaultButtonCount; i++) {
+            parsed.hideDefaultButtons[i] =
+                hideObj->GetBool(kDefaultButtons[i].settingKey, false);
+        }
+        parsed.hideSeparatorAfterButton[kNewButtonIndex] =
+            hideObj->GetBool(L"separatorAfterNew", false);
+        parsed.hideSeparatorAfterButton[kDeleteButtonIndex] =
+            hideObj->GetBool(L"separatorAfterDelete", false);
+        parsed.hideSeparatorAfterButton[kViewButtonIndex] =
+            hideObj->GetBool(L"separatorAfterView", false);
+        parsed.hideMoreButton = hideObj->GetBool(L"moreOptions", false);
+    }
+
+    if (auto const* lblObj = root.Find(L"systemButtonLabels");
+        lblObj && lblObj->type == JsonValue::Type::Object) {
+        for (int i = 0; i < kDefaultButtonCount; i++) {
+            parsed.customLabels[i] = TrimWhitespaceAndQuotes(
+                lblObj->GetString(kDefaultButtons[i].settingKey, L""));
         }
     }
 
-    std::stable_sort(rootItems.begin(), rootItems.end(),
-                     [](const ActionItem& a, const ActionItem& b) {
-                         return a.order < b.order;
-                     });
+    if (auto const* itemsVal = root.Find(L"items")) {
+        if (itemsVal->type != JsonValue::Type::Array) {
+            return false;
+        }
+        size_t limit = std::min(itemsVal->arrVal.size(), kMaxConfigItems);
+        parsed.flatItems.reserve(limit);
 
-    // Attach pre-indexed submenu children recursively with cycle and depth
-    // protection
-    std::unordered_set<std::wstring> activeAncestors;
-    std::function<void(ActionItem&, size_t)> attachChildren =
-        [&](ActionItem& node, size_t depth) {
-            if ((!node.isMenu && !IsShellClsidCommand(node.command)) ||
-                depth >= kMaxMenuHierarchyDepth) {
-                return;
+        for (size_t i = 0; i < limit; i++) {
+            auto const& elem = itemsVal->arrVal[i];
+            if (elem.type != JsonValue::Type::Object) {
+                continue;
             }
 
-            std::wstring lowerId = ToLower(node.id);
-            auto mapIt = childrenByParent.find(lowerId);
-            if (mapIt == childrenByParent.end()) {
-                return;
+            ActionItem item;
+            std::wstring typeStr = ToLower(elem.GetString(L"type", L"button"));
+            item.isMenu = (typeStr == L"menu");
+            item.id = TrimWhitespaceAndQuotes(elem.GetString(L"id", L""));
+            if (normalizeDefaults && item.id.empty()) {
+                item.id = L"item_" + std::to_wstring(i);
             }
+            item.parent =
+                TrimWhitespaceAndQuotes(elem.GetString(L"parent", L""));
+            double ord = elem.GetNumber(L"order", 0.0);
+            item.order = std::isfinite(ord) ? ord : 0.0;
+            item.command = TrimWhitespace(elem.GetString(L"command", L""));
+            item.parameters = elem.GetString(L"parameters", L"");
+            item.matchExtensions = elem.GetString(L"matchExtensions", L"");
+            item.icon = elem.GetString(L"iconGlyph", L"");
+            item.hideIcon = elem.GetBool(L"hideIcon", false);
+            item.showLabel = elem.GetBool(L"showLabel", false);
+            item.labelText = elem.GetString(L"labelText", L"");
+            item.separatorBefore = elem.GetBool(L"separatorBefore", false);
+            item.separatorAfter = elem.GetBool(L"separatorAfter", false);
 
-            activeAncestors.insert(lowerId);
-            for (size_t childIdx : mapIt->second) {
-                const auto& candidate = flatItems[childIdx];
-                if ((candidate.isMenu ||
-                     IsShellClsidCommand(candidate.command)) &&
-                    activeAncestors.contains(ToLower(candidate.id))) {
-                    Wh_Log(
-                        L"Warning: Skipping cyclic menu reference '%s' -> '%s'",
-                        node.id.c_str(), candidate.id.c_str());
-                    continue;
+            parsed.flatItems.push_back(std::move(item));
+        }
+    }
+
+    outCfg = std::move(parsed);
+    return true;
+}
+
+// Atomically save a ConfigSnapshot to
+// %LOCALAPPDATA%\DynamicExplorerCommandBar\config.json
+static bool SaveConfigSnapshotAtomic(ConfigSnapshot const& cfg) {
+    std::wstring dir = GetConfigDirectoryPath();
+    std::wstring path = GetConfigFilePath();
+    if (dir.empty() || path.empty()) {
+        return false;
+    }
+
+    int dirRes = SHCreateDirectoryExW(nullptr, dir.c_str(), nullptr);
+    if (dirRes != ERROR_SUCCESS && dirRes != ERROR_ALREADY_EXISTS &&
+        dirRes != ERROR_FILE_EXISTS) {
+        Wh_Log(L"SHCreateDirectoryExW failed for %s: %d", dir.c_str(), dirRes);
+        return false;
+    }
+
+    JsonValue doc = SerializeConfigToJson(cfg, false);
+    std::string utf8 = WideToUtf8(SerializeJson(doc, true));
+    utf8.push_back('\n');
+
+    std::wstring tmpPath = path + L".tmp";
+    HANDLE hFile = CreateFileW(tmpPath.c_str(), GENERIC_WRITE, 0, nullptr,
+                               CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (hFile == INVALID_HANDLE_VALUE) {
+        Wh_Log(L"CreateFileW failed for %s: %u", tmpPath.c_str(),
+               GetLastError());
+        return false;
+    }
+
+    bool writeOk = true;
+    size_t totalWritten = 0;
+    while (totalWritten < utf8.size()) {
+        DWORD chunk = 0;
+        if (!WriteFile(hFile, utf8.data() + totalWritten,
+                       static_cast<DWORD>(utf8.size() - totalWritten), &chunk,
+                       nullptr) ||
+            chunk == 0) {
+            writeOk = false;
+            break;
+        }
+        totalWritten += chunk;
+    }
+
+    if (writeOk) {
+        FlushFileBuffers(hFile);
+    }
+    CloseHandle(hFile);
+
+    if (!writeOk) {
+        DeleteFileW(tmpPath.c_str());
+        return false;
+    }
+
+    if (!MoveFileExW(tmpPath.c_str(), path.c_str(),
+                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+        Wh_Log(L"MoveFileExW failed for %s: %u", path.c_str(), GetLastError());
+        DeleteFileW(tmpPath.c_str());
+        return false;
+    }
+
+    return true;
+}
+
+// Read and parse %LOCALAPPDATA%\DynamicExplorerCommandBar\config.json if
+// present
+static bool LoadConfigSnapshotFromFile(ConfigSnapshot& outCfg) {
+    std::wstring path = GetConfigFilePath();
+    if (path.empty() || !PathFileExistsW(path.c_str())) {
+        return false;
+    }
+
+    std::vector<uint8_t> rawBytes;
+    if (!TryReadFileBytesLimited(path, 4 * 1024 * 1024, rawBytes)) {
+        return false;
+    }
+
+    std::wstring wideJson = Utf8ToWide(std::string_view(
+        reinterpret_cast<const char*>(rawBytes.data()), rawBytes.size()));
+    JsonValue parsed;
+    if (!ParseJson(wideJson, &parsed)) {
+        Wh_Log(
+            L"Failed to parse config.json - falling back to Windhawk settings");
+        return false;
+    }
+
+    return TryParseConfigFromJson(parsed, outCfg);
+}
+
+// Apply a validated ConfigSnapshot to global settings and rebuild the sorted
+// toolbar tree
+static void ApplyConfigSnapshotToGlobal(ConfigSnapshot snap,
+                                        bool useGuiJson,
+                                        bool loadedFromJson) {
+    ClearIconCache();
+    std::vector<ActionItem> tree = BuildItemHierarchy(snap.flatItems);
+
+    std::lock_guard<std::mutex> lock(g_settings.mutex);
+    g_settings.useGuiJson = useGuiJson;
+    g_settings.loadedFromJson = loadedFromJson;
+    g_settings.showSettingsButton = snap.showSettingsButton;
+    g_settings.placeOnSecondaryBar = snap.placeOnSecondaryBar;
+    g_settings.disabledInsteadOfHidden = snap.disabledInsteadOfHidden;
+    g_settings.openMenuOnHover = snap.openMenuOnHover;
+    g_settings.menuHoverDelay = snap.menuHoverDelay;
+    memcpy(g_settings.hideDefaultButtons, snap.hideDefaultButtons,
+           sizeof(g_settings.hideDefaultButtons));
+    memcpy(g_settings.hideSeparatorAfterButton, snap.hideSeparatorAfterButton,
+           sizeof(g_settings.hideSeparatorAfterButton));
+    g_settings.hideMoreButton = snap.hideMoreButton;
+    for (int i = 0; i < kDefaultButtonCount; i++) {
+        g_settings.customLabels[i] = std::move(snap.customLabels[i]);
+    }
+    g_settings.flatItems = std::move(snap.flatItems);
+    g_settings.items = std::move(tree);
+}
+
+// Capture a thread-safe copy of the active configuration for the Settings GUI
+// API
+static ConfigSnapshot CaptureCurrentConfigSnapshot(
+    bool* outLoadedFromJson = nullptr,
+    bool* outUseGuiJson = nullptr) {
+    ConfigSnapshot snap;
+    std::lock_guard<std::mutex> lock(g_settings.mutex);
+    if (outLoadedFromJson) {
+        *outLoadedFromJson = g_settings.loadedFromJson;
+    }
+    if (outUseGuiJson) {
+        *outUseGuiJson = g_settings.useGuiJson;
+    }
+    snap.showSettingsButton = g_settings.showSettingsButton;
+    snap.placeOnSecondaryBar = g_settings.placeOnSecondaryBar;
+    snap.disabledInsteadOfHidden = g_settings.disabledInsteadOfHidden;
+    snap.openMenuOnHover = g_settings.openMenuOnHover;
+    snap.menuHoverDelay = g_settings.menuHoverDelay;
+    memcpy(snap.hideDefaultButtons, g_settings.hideDefaultButtons,
+           sizeof(snap.hideDefaultButtons));
+    memcpy(snap.hideSeparatorAfterButton, g_settings.hideSeparatorAfterButton,
+           sizeof(snap.hideSeparatorAfterButton));
+    snap.hideMoreButton = g_settings.hideMoreButton;
+    for (int i = 0; i < kDefaultButtonCount; i++) {
+        snap.customLabels[i] = g_settings.customLabels[i];
+    }
+    snap.flatItems = g_settings.flatItems;
+    return snap;
+}
+
+// Load active settings from GUI JSON (when enabled & present) or Windhawk
+// fallback
+static void LoadSettings() {
+    bool useGuiJson = true;
+    ConfigSnapshot windhawkSnap = ReadWindhawkSettingsSnapshot(&useGuiJson);
+
+    if (useGuiJson) {
+        ConfigSnapshot jsonSnap;
+        if (LoadConfigSnapshotFromFile(jsonSnap)) {
+            ApplyConfigSnapshotToGlobal(std::move(jsonSnap), true, true);
+            return;
+        }
+    }
+
+    ApplyConfigSnapshotToGlobal(std::move(windhawkSnap), useGuiJson, false);
+}
+
+// ============================================================================
+// Registry Shell Extension Scanner (IContextMenu & IExplorerCommand)
+// ============================================================================
+
+// Read a REG_SZ / REG_EXPAND_SZ registry value into a std::wstring
+static std::wstring ReadRegStringValue(HKEY hRoot,
+                                       PCWSTR subKey,
+                                       PCWSTR valueName = nullptr) {
+    WCHAR buf[512];
+    DWORD size = sizeof(buf);
+    if (RegGetValueW(hRoot, subKey, valueName,
+                     RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ | RRF_NOEXPAND,
+                     nullptr, buf, &size) == ERROR_SUCCESS &&
+        buf[0]) {
+        return ExpandEnvVars(buf);
+    }
+    return L"";
+}
+
+// Check if a string is a valid braced GUID and normalize it to uppercase
+// `{...}`
+static bool TryNormalizeClsidString(std::wstring_view raw,
+                                    std::wstring& outNormalized) {
+    std::wstring s = TrimWhitespaceAndQuotes(std::wstring(raw));
+    if (s.empty()) {
+        return false;
+    }
+    if (s.front() != L'{') {
+        s.insert(s.begin(), L'{');
+    }
+    if (s.back() != L'}') {
+        s.push_back(L'}');
+    }
+    CLSID clsid{};
+    if (FAILED(CLSIDFromString(s.c_str(), &clsid))) {
+        return false;
+    }
+    WCHAR formatted[64]{};
+    if (StringFromGUID2(clsid, formatted, ARRAYSIZE(formatted)) <= 0) {
+        return false;
+    }
+    outNormalized = formatted;
+    return true;
+}
+
+// Scan HKCR for installed classic IContextMenu and modern IExplorerCommand
+// shell handlers
+static JsonValue ScanInstalledShellExtensionsJson() {
+    struct DiscoveredExt {
+        std::wstring clsid;
+        std::wstring name;
+        std::wstring kind;
+        std::wstring modulePath;
+        bool scopeFiles = false;
+        bool scopeFolders = false;
+        bool scopeBackground = false;
+    };
+
+    std::unordered_map<std::wstring, DiscoveredExt> byClsid;
+
+    auto registerCandidate = [&](std::wstring const& rawClsid,
+                                 std::wstring const& candidateName,
+                                 std::wstring const& kind, int scopeFlag) {
+        std::wstring normClsid;
+        if (!TryNormalizeClsidString(rawClsid, normClsid)) {
+            return;
+        }
+        std::wstring keyLower = ToLower(normClsid);
+
+        std::wstring clsidKey = L"CLSID\\" + normClsid;
+        std::wstring inproc = ReadRegStringValue(
+            HKEY_CLASSES_ROOT, (clsidKey + L"\\InprocServer32").c_str());
+        if (inproc.empty()) {
+            inproc = ReadRegStringValue(
+                HKEY_CLASSES_ROOT, (clsidKey + L"\\LocalServer32").c_str());
+        }
+
+        // Skip orphaned CLSIDs with no registered COM server binary
+        if (inproc.empty()) {
+            return;
+        }
+
+        auto& entry = byClsid[keyLower];
+        if (entry.clsid.empty()) {
+            entry.clsid = normClsid;
+            entry.kind = kind;
+            entry.modulePath = inproc;
+
+            std::wstring friendly = candidateName;
+            if (friendly.empty() || friendly.front() == L'{') {
+                std::wstring regName =
+                    ReadRegStringValue(HKEY_CLASSES_ROOT, clsidKey.c_str());
+                if (!regName.empty() && regName.front() != L'{') {
+                    friendly = regName;
                 }
-
-                attachedItemIndices[childIdx] = true;
-                ActionItem child = candidate;
-                attachChildren(child, depth + 1);
-                node.subItems.push_back(std::move(child));
             }
+            if (friendly.empty() || friendly.front() == L'{') {
+                PCWSTR modFile = PathFindFileNameW(inproc.c_str());
+                friendly = (modFile && *modFile) ? modFile : normClsid;
+            }
+            entry.name = friendly;
+        }
 
-            std::stable_sort(node.subItems.begin(), node.subItems.end(),
-                             [](const ActionItem& a, const ActionItem& b) {
-                                 return a.order < b.order;
-                             });
+        if (scopeFlag == 1) {
+            entry.scopeFiles = true;
+        } else if (scopeFlag == 2) {
+            entry.scopeFolders = true;
+        } else if (scopeFlag == 3) {
+            entry.scopeBackground = true;
+        } else if (scopeFlag == 4) {
+            entry.scopeFiles = true;
+            entry.scopeFolders = true;
+        }
+    };
 
-            activeAncestors.erase(lowerId);
-        };
+    struct ContextScanRoot {
+        PCWSTR subKey;
+        int scopeFlag;
+    };
+    static constexpr ContextScanRoot kContextRoots[] = {
+        {L"*\\shellex\\ContextMenuHandlers", 1},
+        {L"Directory\\shellex\\ContextMenuHandlers", 2},
+        {L"Directory\\Background\\shellex\\ContextMenuHandlers", 3},
+        {L"Folder\\shellex\\ContextMenuHandlers", 2},
+        {L"AllFilesystemObjects\\shellex\\ContextMenuHandlers", 4},
+    };
 
-    for (auto& root : rootItems) {
-        attachChildren(root, 0);
+    for (auto const& root : kContextRoots) {
+        HKEY hKey = nullptr;
+        if (RegOpenKeyExW(HKEY_CLASSES_ROOT, root.subKey, 0, KEY_READ, &hKey) !=
+            ERROR_SUCCESS) {
+            continue;
+        }
+        for (DWORD idx = 0;; idx++) {
+            WCHAR subName[256];
+            DWORD subLen = ARRAYSIZE(subName);
+            if (RegEnumKeyExW(hKey, idx, subName, &subLen, nullptr, nullptr,
+                              nullptr, nullptr) != ERROR_SUCCESS) {
+                break;
+            }
+            std::wstring fullSub = std::wstring(root.subKey) + L"\\" + subName;
+            std::wstring clsidVal =
+                ReadRegStringValue(HKEY_CLASSES_ROOT, fullSub.c_str());
+            if (clsidVal.empty() && subName[0] == L'{') {
+                clsidVal = subName;
+            }
+            registerCandidate(clsidVal, subName, L"IContextMenu",
+                              root.scopeFlag);
+        }
+        RegCloseKey(hKey);
     }
 
-    // Warn in O(N) time if any child item was unreachable due to invalid or
-    // cyclic parent ID
-    for (size_t i = 0; i < flatItems.size(); i++) {
-        if (!flatItems[i].parent.empty() && !attachedItemIndices[i]) {
-            const auto& item = flatItems[i];
-            if (validMenuIds.find(ToLower(item.parent)) == validMenuIds.end()) {
-                Wh_Log(
-                    L"Warning: Item '%s' references unknown or non-menu parent "
-                    L"ID '%s' - item will not be visible",
-                    item.id.c_str(), item.parent.c_str());
-            } else {
-                Wh_Log(
-                    L"Warning: Item '%s' (parent '%s') is unreachable from the "
-                    L"root toolbar (disconnected cycle or depth > %zu) - item "
-                    L"will not be visible",
-                    item.id.c_str(), item.parent.c_str(),
-                    kMaxMenuHierarchyDepth);
+    static constexpr ContextScanRoot kVerbRoots[] = {
+        {L"*\\shell", 1},
+        {L"Directory\\shell", 2},
+        {L"Directory\\Background\\shell", 3},
+    };
+
+    for (auto const& root : kVerbRoots) {
+        HKEY hKey = nullptr;
+        if (RegOpenKeyExW(HKEY_CLASSES_ROOT, root.subKey, 0, KEY_READ, &hKey) !=
+            ERROR_SUCCESS) {
+            continue;
+        }
+        for (DWORD idx = 0;; idx++) {
+            WCHAR subName[256];
+            DWORD subLen = ARRAYSIZE(subName);
+            if (RegEnumKeyExW(hKey, idx, subName, &subLen, nullptr, nullptr,
+                              nullptr, nullptr) != ERROR_SUCCESS) {
+                break;
             }
+            std::wstring fullSub = std::wstring(root.subKey) + L"\\" + subName;
+            std::wstring handlerClsid = ReadRegStringValue(
+                HKEY_CLASSES_ROOT, fullSub.c_str(), L"ExplorerCommandHandler");
+            if (!handlerClsid.empty()) {
+                std::wstring title = ReadRegStringValue(
+                    HKEY_CLASSES_ROOT, fullSub.c_str(), L"MUIVerb");
+                if (title.empty() || title.front() == L'@') {
+                    title = subName;
+                }
+                registerCandidate(handlerClsid, title, L"IExplorerCommand",
+                                  root.scopeFlag);
+            }
+        }
+        RegCloseKey(hKey);
+    }
+
+    std::vector<DiscoveredExt> sorted;
+    sorted.reserve(byClsid.size());
+    for (auto& kv : byClsid) {
+        sorted.push_back(std::move(kv.second));
+    }
+
+    std::sort(sorted.begin(), sorted.end(),
+              [](DiscoveredExt const& a, DiscoveredExt const& b) {
+                  return _wcsicmp(a.name.c_str(), b.name.c_str()) < 0;
+              });
+
+    JsonValue arr = JsonValue::MakeArray();
+    arr.arrVal.reserve(sorted.size());
+    for (auto const& ext : sorted) {
+        JsonValue item = JsonValue::MakeObject();
+        item.Set(L"name", JsonValue::MakeString(ext.name));
+        item.Set(L"clsid", JsonValue::MakeString(ext.clsid));
+        item.Set(L"command",
+                 JsonValue::MakeString(L"shell:clsid:" + ext.clsid));
+        item.Set(L"kind", JsonValue::MakeString(ext.kind));
+        item.Set(L"module", JsonValue::MakeString(ext.modulePath));
+
+        std::wstring scopes;
+        if (ext.scopeFiles) {
+            scopes += L"Files";
+        }
+        if (ext.scopeFolders) {
+            if (!scopes.empty()) {
+                scopes += L", ";
+            }
+            scopes += L"Folders";
+        }
+        if (ext.scopeBackground) {
+            if (!scopes.empty()) {
+                scopes += L", ";
+            }
+            scopes += L"Background";
+        }
+        item.Set(L"scopes", JsonValue::MakeString(scopes));
+        arr.arrVal.push_back(std::move(item));
+    }
+
+    JsonValue res = JsonValue::MakeObject();
+    res.Set(L"extensions", std::move(arr));
+    return res;
+}
+
+// ============================================================================
+// On-Demand Ephemeral Loopback Settings GUI Server (127.0.0.1:0)
+// ============================================================================
+
+// Embedded offline Fluent Settings GUI HTML/CSS/JS payload (defined below)
+static std::string_view GetSettingsGuiHtml();
+
+// RAII wrapper for Winsock initialization scoped strictly to the on-demand
+// server thread
+struct WsaScope {
+    bool initialized = false;
+    WsaScope() {
+        WSADATA wsa{};
+        initialized = (WSAStartup(MAKEWORD(2, 2), &wsa) == 0);
+    }
+    ~WsaScope() {
+        if (initialized) {
+            WSACleanup();
+        }
+    }
+};
+
+// Synchronized state for the temporary localhost Settings GUI HTTP server
+struct SettingsServerState {
+    std::mutex mutex;
+    std::condition_variable readyCv;
+    HANDLE thread = nullptr;
+    SOCKET listenSocket = INVALID_SOCKET;
+    uint16_t port = 0;
+    std::string token;
+    bool running = false;
+    bool ready = false;
+    bool stopRequested = false;
+    bool clientConnected = false;
+    ULONGLONG lastActivityTick = 0;
+    ULONGLONG shutdownDeadlineTick = 0;
+    std::atomic<bool> browseDialogOpen{false};
+};
+
+static SettingsServerState g_settingsServer;
+
+// Generate a cryptographically random 256-bit hex session token using
+// CoCreateGuid
+static std::string GenerateSessionToken() {
+    std::string out;
+    out.reserve(64);
+    static constexpr char kHex[] = "0123456789abcdef";
+    for (int g = 0; g < 2; g++) {
+        GUID guid{};
+        if (FAILED(CoCreateGuid(&guid))) {
+            ULONGLONG fallback =
+                GetTickCount64() ^ static_cast<ULONGLONG>(GetCurrentThreadId());
+            memcpy(&guid, &fallback, sizeof(fallback));
+        }
+        const auto* bytes = reinterpret_cast<const uint8_t*>(&guid);
+        for (size_t i = 0; i < sizeof(GUID); i++) {
+            out.push_back(kHex[(bytes[i] >> 4) & 0xF]);
+            out.push_back(kHex[bytes[i] & 0xF]);
+        }
+    }
+    return out;
+}
+
+// Decode a percent-encoded URL query component (`%XX` and `+`) into UTF-8
+static std::string UrlDecode(std::string_view input) {
+    auto hexVal = [](char c) -> int {
+        if (c >= '0' && c <= '9') {
+            return c - '0';
+        }
+        if (c >= 'a' && c <= 'f') {
+            return 10 + c - 'a';
+        }
+        if (c >= 'A' && c <= 'F') {
+            return 10 + c - 'A';
+        }
+        return -1;
+    };
+
+    std::string out;
+    out.reserve(input.size());
+    for (size_t i = 0; i < input.size(); i++) {
+        if (input[i] == '%' && i + 2 < input.size()) {
+            int hi = hexVal(input[i + 1]);
+            int lo = hexVal(input[i + 2]);
+            if (hi >= 0 && lo >= 0) {
+                out.push_back(static_cast<char>((hi << 4) | lo));
+                i += 2;
+                continue;
+            }
+        } else if (input[i] == '+') {
+            out.push_back(' ');
+            continue;
+        }
+        out.push_back(input[i]);
+    }
+    return out;
+}
+
+// Extract a URL-decoded query parameter from an HTTP query string
+static std::string GetQueryParam(std::string_view query, std::string_view key) {
+    size_t pos = 0;
+    while (pos < query.size()) {
+        size_t amp = query.find('&', pos);
+        if (amp == std::string_view::npos) {
+            amp = query.size();
+        }
+        std::string_view pair = query.substr(pos, amp - pos);
+        size_t eq = pair.find('=');
+        if (eq != std::string_view::npos && pair.substr(0, eq) == key) {
+            return UrlDecode(pair.substr(eq + 1));
+        }
+        pos = amp + 1;
+    }
+    return {};
+}
+
+// Open a native Windows 11 IFileOpenDialog for choosing executables or icon
+// files
+static bool OpenNativeFilePicker(std::wstring const& mode,
+                                 std::wstring& outPath) {
+    static constexpr CLSID kCLSID_FileOpenDialog = {
+        0xDC1C5A9C,
+        0xE88A,
+        0x4dde,
+        {0xA5, 0xA1, 0x60, 0xF8, 0x2A, 0x20, 0xAE, 0xF7}};
+
+    winrt::com_ptr<IFileOpenDialog> dialog;
+    if (FAILED(CoCreateInstance(kCLSID_FileOpenDialog, nullptr,
+                                CLSCTX_INPROC_SERVER,
+                                IID_PPV_ARGS(dialog.put()))) ||
+        !dialog) {
+        return false;
+    }
+
+    DWORD opts = 0;
+    if (SUCCEEDED(dialog->GetOptions(&opts))) {
+        dialog->SetOptions(opts | FOS_FILEMUSTEXIST | FOS_NOCHANGEDIR |
+                           FOS_FORCEFILESYSTEM);
+    }
+
+    if (mode == L"icon") {
+        static constexpr COMDLG_FILTERSPEC kIconFilters[] = {
+            {L"Icon & Image Files",
+             L"*.ico;*.png;*.svg;*.exe;*.dll;*.bmp;*.jpg;*.jpeg"},
+            {L"All Files", L"*.*"},
+        };
+        dialog->SetTitle(L"Select Icon or Executable");
+        dialog->SetFileTypes(ARRAYSIZE(kIconFilters), kIconFilters);
+    } else {
+        static constexpr COMDLG_FILTERSPEC kCmdFilters[] = {
+            {L"Programs & Scripts",
+             L"*.exe;*.bat;*.cmd;*.ps1;*.ahk;*.vbs;*.com;*.lnk"},
+            {L"All Files", L"*.*"},
+        };
+        dialog->SetTitle(L"Select Command Executable or Script");
+        dialog->SetFileTypes(ARRAYSIZE(kCmdFilters), kCmdFilters);
+    }
+
+    HWND owner = GetForegroundWindow();
+    if (FAILED(dialog->Show(owner))) {
+        return false;
+    }
+
+    winrt::com_ptr<IShellItem> item;
+    if (FAILED(dialog->GetResult(item.put())) || !item) {
+        return false;
+    }
+
+    PWSTR filePath = nullptr;
+    if (FAILED(item->GetDisplayName(SIGDN_FILESYSPATH, &filePath)) ||
+        !filePath) {
+        return false;
+    }
+    outPath = filePath;
+    CoTaskMemFree(filePath);
+    return true;
+}
+
+// Send an entire byte buffer over a connected loopback socket
+static void SendAllBytes(SOCKET sock, const char* data, size_t len) {
+    size_t sent = 0;
+    while (sent < len) {
+        int n = send(sock, data + sent, static_cast<int>(len - sent), 0);
+        if (n <= 0) {
+            break;
+        }
+        sent += static_cast<size_t>(n);
+    }
+}
+
+// Format and transmit a complete HTTP/1.1 response over the loopback connection
+static void SendHttpResponse(SOCKET sock,
+                             int statusCode,
+                             const char* statusText,
+                             const char* contentType,
+                             const char* body,
+                             size_t bodyLen,
+                             const char* extraHeaders = "") {
+    char headerBuf[1024];
+    int headerLen = snprintf(headerBuf, sizeof(headerBuf),
+                             "HTTP/1.1 %d %s\r\n"
+                             "Content-Type: %s\r\n"
+                             "Content-Length: %zu\r\n"
+                             "X-Content-Type-Options: nosniff\r\n"
+                             "Cache-Control: no-store\r\n"
+                             "%s"
+                             "Connection: close\r\n\r\n",
+                             statusCode, statusText, contentType, bodyLen,
+                             extraHeaders ? extraHeaders : "");
+    if (headerLen > 0) {
+        SendAllBytes(sock, headerBuf, static_cast<size_t>(headerLen));
+    }
+    if (body && bodyLen > 0) {
+        SendAllBytes(sock, body, bodyLen);
+    }
+}
+
+// Convenience wrapper sending a UTF-8 JSON HTTP response
+static void SendJsonResponse(SOCKET sock,
+                             int statusCode,
+                             const char* statusText,
+                             JsonValue const& val) {
+    std::string utf8 = WideToUtf8(SerializeJson(val, false));
+    SendHttpResponse(sock, statusCode, statusText,
+                     "application/json; charset=utf-8", utf8.data(),
+                     utf8.size());
+}
+
+// Extract and cache the native 64x64 File Explorer icon for the Settings app
+// titlebar & taskbar
+static std::vector<uint8_t> const& GetSettingsAppIconPng() {
+    static const std::vector<uint8_t> kIconPng = []() {
+        std::vector<uint8_t> png;
+        WCHAR exePath[MAX_PATH]{};
+        if (GetModuleFileNameW(nullptr, exePath, ARRAYSIZE(exePath)) == 0) {
+            wcscpy_s(exePath, ARRAYSIZE(exePath), L"explorer.exe");
+        }
+
+        HICON hIcon = nullptr;
+        using PrivateExtractIconsW_t =
+            UINT(WINAPI*)(LPCWSTR, int, int, int, HICON*, UINT*, UINT, UINT);
+        if (HMODULE hUser32 = GetModuleHandleW(L"user32.dll")) {
+            if (auto pExtract = reinterpret_cast<PrivateExtractIconsW_t>(
+                    GetProcAddress(hUser32, "PrivateExtractIconsW"))) {
+                UINT iconId = 0;
+                pExtract(exePath, 0, 64, 64, &hIcon, &iconId, 1,
+                         LR_DEFAULTCOLOR);
+            }
+        }
+        if (!hIcon) {
+            ExtractIconExW(exePath, 0, &hIcon, nullptr, 1);
+        }
+
+        if (hIcon) {
+            DecodedIcon decoded;
+            if (DecodeIcon(hIcon, &decoded)) {
+                EncodeDecodedIconToPng(decoded, png);
+            }
+            DestroyIcon(hIcon);
+        }
+        return png;
+    }();
+    return kIconPng;
+}
+
+// Validate a ConfigSnapshot before writing config.json to catch malformed
+// settings
+static bool ValidateConfigSnapshot(ConfigSnapshot const& cfg,
+                                   std::wstring& outError) {
+    if (cfg.menuHoverDelay < 0 || cfg.menuHoverDelay > 5000) {
+        outError = L"Hover delay must be between 0 and 5000 ms.";
+        return false;
+    }
+
+    std::unordered_map<std::wstring, size_t> idToIndex;
+    for (size_t i = 0; i < cfg.flatItems.size(); i++) {
+        auto const& item = cfg.flatItems[i];
+        if (item.id.empty()) {
+            outError =
+                L"Item #" + std::to_wstring(i + 1) + L" has an empty Item ID.";
+            return false;
+        }
+        std::wstring lowerId = ToLower(item.id);
+        if (!idToIndex.emplace(lowerId, i).second) {
+            outError = L"Duplicate Item ID: '" + item.id + L"'.";
+            return false;
+        }
+        if (!std::isfinite(item.order)) {
+            outError = L"Item '" + item.id + L"' has an invalid Order value.";
+            return false;
+        }
+
+        if (IsInternalCommand(item.command)) {
+            bool known = IsCommandMatch(item.command, L"Settings") ||
+                         IsCommandMatch(item.command, L"OpenWith") ||
+                         IsCommandMatch(item.command, L"FolderOptions") ||
+                         IsCommandMatch(item.command, L"TogglePreview") ||
+                         IsCommandMatch(item.command, L"ToggleDetails");
+            if (!known) {
+                outError = L"Item '" + item.id +
+                           L"' uses an unknown internal command: '" +
+                           item.command + L"'.";
+                return false;
+            }
+        }
+
+        std::wstring lowerCmd = ToLower(TrimWhitespaceAndQuotes(item.command));
+        if ((lowerCmd.starts_with(L"shell:clsid:") ||
+             lowerCmd.starts_with(L"clsid:")) &&
+            !TryExtractShellClsid(item.command, nullptr)) {
+            outError =
+                L"Item '" + item.id + L"' has an invalid shell CLSID GUID.";
+            return false;
+        }
+
+        int depth = 0;
+        for (WCHAR c : item.matchExtensions) {
+            if (c == L'(') {
+                depth++;
+            } else if (c == L')') {
+                depth--;
+                if (depth < 0) {
+                    outError = L"Item '" + item.id +
+                               L"' has unbalanced parentheses in its filter.";
+                    return false;
+                }
+            }
+        }
+        if (depth != 0) {
+            outError = L"Item '" + item.id +
+                       L"' has an unclosed '(' in its extension filter.";
+            return false;
         }
     }
 
-    g_settings.items = std::move(rootItems);
+    for (size_t i = 0; i < cfg.flatItems.size(); i++) {
+        auto const& item = cfg.flatItems[i];
+        if (item.parent.empty()) {
+            continue;
+        }
+        std::wstring lowerParent = ToLower(item.parent);
+        auto it = idToIndex.find(lowerParent);
+        if (it == idToIndex.end()) {
+            outError = L"Item '" + item.id + L"' references unknown parent '" +
+                       item.parent + L"'.";
+            return false;
+        }
+        auto const& parentItem = cfg.flatItems[it->second];
+        if (!parentItem.isMenu && !IsShellClsidCommand(parentItem.command)) {
+            outError = L"Item '" + item.id + L"' has parent '" + item.parent +
+                       L"', which is not a dropdown menu.";
+            return false;
+        }
+
+        std::unordered_set<std::wstring> seen;
+        seen.insert(ToLower(item.id));
+        std::wstring cur = lowerParent;
+        while (!cur.empty()) {
+            if (!seen.insert(cur).second) {
+                outError = L"Cyclic parent menu chain detected involving '" +
+                           item.id + L"'.";
+                return false;
+            }
+            auto curIt = idToIndex.find(cur);
+            if (curIt == idToIndex.end()) {
+                break;
+            }
+            cur = ToLower(cfg.flatItems[curIt->second].parent);
+        }
+    }
+
+    return true;
+}
+
+// Read UTF-16 text from the Windows clipboard safely with brief lock-contention
+// retries
+static bool TryReadClipboardTextW(std::wstring& outText) {
+    outText.clear();
+    if (!IsClipboardFormatAvailable(CF_UNICODETEXT)) {
+        return true;
+    }
+    bool opened = false;
+    for (int attempt = 0; attempt < 5; attempt++) {
+        if (OpenClipboard(nullptr)) {
+            opened = true;
+            break;
+        }
+        Sleep(10);
+    }
+    if (!opened) {
+        return false;
+    }
+
+    HANDLE hData = GetClipboardData(CF_UNICODETEXT);
+    if (hData) {
+        SIZE_T byteSize = GlobalSize(hData);
+        if (const WCHAR* ptr = static_cast<const WCHAR*>(GlobalLock(hData))) {
+            size_t maxChars =
+                std::min<size_t>(byteSize / sizeof(WCHAR), 262144);
+            size_t len = wcsnlen(ptr, maxChars);
+            outText.assign(ptr, len);
+            GlobalUnlock(hData);
+        }
+    }
+    CloseClipboard();
+    return true;
+}
+
+// Write UTF-16 text to the Windows clipboard safely with a valid owner HWND
+static bool TryWriteClipboardTextW(std::wstring const& text) {
+    HWND hOwner = CreateWindowExW(0, L"STATIC", nullptr, 0, 0, 0, 0, 0,
+                                  HWND_MESSAGE, nullptr, nullptr, nullptr);
+    bool opened = false;
+    for (int attempt = 0; attempt < 5; attempt++) {
+        if (OpenClipboard(hOwner)) {
+            opened = true;
+            break;
+        }
+        Sleep(10);
+    }
+    if (!opened) {
+        if (hOwner) {
+            DestroyWindow(hOwner);
+        }
+        return false;
+    }
+
+    bool ok = false;
+    size_t bytes = (text.size() + 1) * sizeof(WCHAR);
+    HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, bytes);
+    if (hMem) {
+        if (void* dst = GlobalLock(hMem)) {
+            memcpy(dst, text.c_str(), bytes);
+            GlobalUnlock(hMem);
+            EmptyClipboard();
+            if (SetClipboardData(CF_UNICODETEXT, hMem)) {
+                ok = true;
+            } else {
+                GlobalFree(hMem);
+            }
+        } else {
+            GlobalFree(hMem);
+        }
+    }
+    CloseClipboard();
+    if (hOwner) {
+        DestroyWindow(hOwner);
+    }
+    return ok;
+}
+
+// Handle a single authenticated HTTP request on the temporary 127.0.0.1
+// settings server
+static void HandleSettingsHttpClient(SOCKET clientSock,
+                                     uint16_t boundPort,
+                                     std::string const& expectedToken) {
+    DWORD timeoutMs = 3000;
+    setsockopt(clientSock, SOL_SOCKET, SO_RCVTIMEO,
+               reinterpret_cast<const char*>(&timeoutMs), sizeof(timeoutMs));
+    setsockopt(clientSock, SOL_SOCKET, SO_SNDTIMEO,
+               reinterpret_cast<const char*>(&timeoutMs), sizeof(timeoutMs));
+
+    std::string raw;
+    raw.reserve(4096);
+    char buf[4096];
+    size_t headerEnd = std::string::npos;
+
+    while (raw.size() < 16384) {
+        int n = recv(clientSock, buf, sizeof(buf), 0);
+        if (n <= 0) {
+            break;
+        }
+        raw.append(buf, static_cast<size_t>(n));
+        headerEnd = raw.find("\r\n\r\n");
+        if (headerEnd != std::string::npos) {
+            break;
+        }
+    }
+
+    if (headerEnd == std::string::npos) {
+        return;
+    }
+
+    size_t lineEnd = raw.find("\r\n");
+    if (lineEnd == std::string::npos) {
+        return;
+    }
+
+    std::string_view reqLine(raw.data(), lineEnd);
+    size_t sp1 = reqLine.find(' ');
+    size_t sp2 = (sp1 != std::string_view::npos) ? reqLine.find(' ', sp1 + 1)
+                                                 : std::string_view::npos;
+    if (sp1 == std::string_view::npos || sp2 == std::string_view::npos) {
+        return;
+    }
+
+    std::string method(reqLine.substr(0, sp1));
+    std::string_view fullTarget = reqLine.substr(sp1 + 1, sp2 - sp1 - 1);
+    std::string path;
+    std::string_view query;
+    size_t qPos = fullTarget.find('?');
+    if (qPos != std::string_view::npos) {
+        path = std::string(fullTarget.substr(0, qPos));
+        query = fullTarget.substr(qPos + 1);
+    } else {
+        path = std::string(fullTarget);
+    }
+
+    std::string hostHeader;
+    std::string tokenHeader;
+    size_t contentLength = 0;
+
+    size_t hPos = lineEnd + 2;
+    while (hPos < headerEnd) {
+        size_t next = raw.find("\r\n", hPos);
+        if (next == std::string::npos || next > headerEnd) {
+            next = headerEnd;
+        }
+        std::string_view line(raw.data() + hPos, next - hPos);
+        size_t colon = line.find(':');
+        if (colon != std::string_view::npos) {
+            std::string_view hName = line.substr(0, colon);
+            std::string_view hVal = line.substr(colon + 1);
+            while (!hVal.empty() &&
+                   (hVal.front() == ' ' || hVal.front() == '\t')) {
+                hVal.remove_prefix(1);
+            }
+            if (_strnicmp(hName.data(), "Host", 4) == 0 && hName.size() == 4) {
+                hostHeader = std::string(hVal);
+            } else if (_strnicmp(hName.data(), "X-Auth-Token", 12) == 0 &&
+                       hName.size() == 12) {
+                tokenHeader = std::string(hVal);
+            } else if (_strnicmp(hName.data(), "Content-Length", 14) == 0 &&
+                       hName.size() == 14) {
+                contentLength = static_cast<size_t>(
+                    std::strtoull(std::string(hVal).c_str(), nullptr, 10));
+            }
+        }
+        hPos = next + 2;
+    }
+
+    // Enforce Host header bound strictly to 127.0.0.1:<port> (blocks DNS
+    // rebinding)
+    std::string expectedHost = "127.0.0.1:" + std::to_string(boundPort);
+    if (!hostHeader.empty() && hostHeader != expectedHost) {
+        SendHttpResponse(clientSock, 403, "Forbidden", "text/plain",
+                         "Invalid host", 12);
+        return;
+    }
+
+    // Serve static app favicon before token check so Edge/Chrome --app renders
+    // taskbar icon
+    if (method == "GET" && (path == "/favicon.png" || path == "/favicon.ico")) {
+        auto const& png = GetSettingsAppIconPng();
+        if (!png.empty()) {
+            SendHttpResponse(clientSock, 200, "OK", "image/png",
+                             reinterpret_cast<const char*>(png.data()),
+                             png.size());
+        } else {
+            SendHttpResponse(clientSock, 204, "No Content", "text/plain",
+                             nullptr, 0);
+        }
+        return;
+    }
+
+    // Verify per-session random authentication token via header or query string
+    std::string providedToken =
+        !tokenHeader.empty() ? tokenHeader : GetQueryParam(query, "token");
+    if (providedToken != expectedToken) {
+        SendHttpResponse(clientSock, 403, "Forbidden", "text/plain",
+                         "Unauthorized", 12);
+        return;
+    }
+
+    if (contentLength > 2 * 1024 * 1024) {
+        SendHttpResponse(clientSock, 413, "Payload Too Large", "text/plain",
+                         "Payload too large", 17);
+        return;
+    }
+
+    size_t bodyStart = headerEnd + 4;
+    while (raw.size() < bodyStart + contentLength) {
+        int n = recv(clientSock, buf, sizeof(buf), 0);
+        if (n <= 0) {
+            break;
+        }
+        raw.append(buf, static_cast<size_t>(n));
+    }
+    std::string_view body(raw.data() + bodyStart,
+                          std::min(contentLength, raw.size() - bodyStart));
+
+    // Handle shutdown beacon without resetting grace timer
+    if (method == "POST" && path == "/api/shutdown") {
+        {
+            std::lock_guard<std::mutex> lock(g_settingsServer.mutex);
+            g_settingsServer.shutdownDeadlineTick = GetTickCount64() + 2500;
+        }
+        SendHttpResponse(clientSock, 204, "No Content", "text/plain", nullptr,
+                         0);
+        return;
+    }
+
+    // Any live activity cancels a pending refresh grace timer and extends idle
+    // timeout
+    {
+        std::lock_guard<std::mutex> lock(g_settingsServer.mutex);
+        g_settingsServer.clientConnected = true;
+        g_settingsServer.lastActivityTick = GetTickCount64();
+        g_settingsServer.shutdownDeadlineTick = 0;
+    }
+
+    if (method == "GET" && (path == "/" || path == "/index.html")) {
+        std::string_view html = GetSettingsGuiHtml();
+        SendHttpResponse(clientSock, 200, "OK", "text/html; charset=utf-8",
+                         html.data(), html.size(),
+                         "Content-Security-Policy: default-src 'self' "
+                         "'unsafe-inline' data:; "
+                         "img-src 'self' data:;\r\n");
+        return;
+    }
+
+    if (method == "POST" && path == "/api/ping") {
+        SendHttpResponse(clientSock, 204, "No Content", "text/plain", nullptr,
+                         0);
+        return;
+    }
+
+    if (method == "GET" && path == "/api/config") {
+        bool loadedFromJson = false;
+        bool useGuiJson = true;
+        ConfigSnapshot snap =
+            CaptureCurrentConfigSnapshot(&loadedFromJson, &useGuiJson);
+        SendJsonResponse(
+            clientSock, 200, "OK",
+            SerializeConfigToJson(snap, true, loadedFromJson, useGuiJson));
+        return;
+    }
+
+    if (method == "POST" && path == "/api/config") {
+        std::wstring wideBody = Utf8ToWide(body);
+        JsonValue parsed;
+        ConfigSnapshot newSnap;
+        if (!ParseJson(wideBody, &parsed) ||
+            !TryParseConfigFromJson(parsed, newSnap, false)) {
+            JsonValue err = JsonValue::MakeObject();
+            err.Set(L"ok", JsonValue::MakeBool(false));
+            err.Set(L"error",
+                    JsonValue::MakeString(L"Invalid configuration JSON"));
+            SendJsonResponse(clientSock, 400, "Bad Request", err);
+            return;
+        }
+
+        std::wstring validationError;
+        if (!ValidateConfigSnapshot(newSnap, validationError)) {
+            JsonValue err = JsonValue::MakeObject();
+            err.Set(L"ok", JsonValue::MakeBool(false));
+            err.Set(L"error", JsonValue::MakeString(validationError));
+            SendJsonResponse(clientSock, 400, "Bad Request", err);
+            return;
+        }
+
+        if (!SaveConfigSnapshotAtomic(newSnap)) {
+            JsonValue err = JsonValue::MakeObject();
+            err.Set(L"ok", JsonValue::MakeBool(false));
+            err.Set(L"error",
+                    JsonValue::MakeString(L"Failed to write config.json"));
+            SendJsonResponse(clientSock, 500, "Internal Server Error", err);
+            return;
+        }
+
+        bool useGuiJson = true;
+        {
+            std::lock_guard<std::mutex> lock(g_settings.mutex);
+            useGuiJson = g_settings.useGuiJson;
+        }
+
+        if (useGuiJson) {
+            ApplyConfigSnapshotToGlobal(newSnap, true, true);
+            RefreshAllExplorerWindows();
+        }
+
+        JsonValue ok = JsonValue::MakeObject();
+        ok.Set(L"ok", JsonValue::MakeBool(true));
+        ok.Set(L"applied", JsonValue::MakeBool(useGuiJson));
+        if (!useGuiJson) {
+            ok.Set(L"warning",
+                   JsonValue::MakeString(
+                       L"Saved config.json, but Explorer is using 'Windhawk "
+                       L"settings only'. Switch Configuration source to 'Auto' "
+                       L"in Windhawk to apply."));
+        }
+        ok.Set(L"config",
+               SerializeConfigToJson(newSnap, true, useGuiJson, useGuiJson));
+        SendJsonResponse(clientSock, 200, "OK", ok);
+        return;
+    }
+
+    if (method == "POST" && path == "/api/import-windhawk") {
+        bool useGuiJson = true;
+        ConfigSnapshot whSnap = ReadWindhawkSettingsSnapshot(&useGuiJson);
+        JsonValue res = JsonValue::MakeObject();
+        res.Set(L"ok", JsonValue::MakeBool(true));
+        res.Set(L"config",
+                SerializeConfigToJson(whSnap, true, false, useGuiJson));
+        SendJsonResponse(clientSock, 200, "OK", res);
+        return;
+    }
+
+    if (method == "POST" && path == "/api/reset-defaults") {
+        std::wstring cfgPath = GetConfigFilePath();
+        if (!cfgPath.empty()) {
+            DeleteFileW(cfgPath.c_str());
+        }
+        LoadSettings();
+        RefreshAllExplorerWindows();
+
+        bool loadedFromJson = false;
+        bool useGuiJson = true;
+        ConfigSnapshot snap =
+            CaptureCurrentConfigSnapshot(&loadedFromJson, &useGuiJson);
+        JsonValue res = JsonValue::MakeObject();
+        res.Set(L"ok", JsonValue::MakeBool(true));
+        res.Set(L"config",
+                SerializeConfigToJson(snap, true, loadedFromJson, useGuiJson));
+        SendJsonResponse(clientSock, 200, "OK", res);
+        return;
+    }
+
+    if (method == "GET" && path == "/api/shell-extensions") {
+        SendJsonResponse(clientSock, 200, "OK",
+                         ScanInstalledShellExtensionsJson());
+        return;
+    }
+
+    if (method == "GET" && path == "/api/icon") {
+        std::wstring iconParam = Utf8ToWide(GetQueryParam(query, "icon"));
+        std::wstring cmdParam = Utf8ToWide(GetQueryParam(query, "cmd"));
+        std::string themeParam = GetQueryParam(query, "theme");
+        bool isDark =
+            themeParam.empty() ? IsDarkThemeActive() : (themeParam == "dark");
+
+        std::vector<uint8_t> bytes;
+        std::string contentType;
+        if (TryResolveIconHttpBytes(iconParam, cmdParam, isDark, bytes,
+                                    contentType) &&
+            !bytes.empty()) {
+            SendHttpResponse(clientSock, 200, "OK", contentType.c_str(),
+                             reinterpret_cast<const char*>(bytes.data()),
+                             bytes.size());
+        } else {
+            SendHttpResponse(clientSock, 204, "No Content", "text/plain",
+                             nullptr, 0);
+        }
+        return;
+    }
+
+    if (method == "POST" && path == "/api/browse") {
+        std::wstring mode = Utf8ToWide(GetQueryParam(query, "mode"));
+        JsonValue res = JsonValue::MakeObject();
+        if (g_settingsServer.browseDialogOpen.exchange(true)) {
+            res.Set(L"ok", JsonValue::MakeBool(false));
+            res.Set(L"busy", JsonValue::MakeBool(true));
+            SendJsonResponse(clientSock, 200, "OK", res);
+            return;
+        }
+
+        std::wstring pickedPath;
+        bool picked = OpenNativeFilePicker(mode, pickedPath);
+        g_settingsServer.browseDialogOpen = false;
+
+        res.Set(L"ok", JsonValue::MakeBool(picked));
+        if (picked) {
+            res.Set(L"path", JsonValue::MakeString(pickedPath));
+        } else {
+            res.Set(L"cancelled", JsonValue::MakeBool(true));
+        }
+        SendJsonResponse(clientSock, 200, "OK", res);
+        return;
+    }
+
+    if (method == "GET" && path == "/api/clipboard") {
+        std::wstring clipText;
+        bool ok = TryReadClipboardTextW(clipText);
+        JsonValue res = JsonValue::MakeObject();
+        res.Set(L"ok", JsonValue::MakeBool(ok));
+        res.Set(L"text", JsonValue::MakeString(std::move(clipText)));
+        SendJsonResponse(clientSock, 200, "OK", res);
+        return;
+    }
+
+    if (method == "POST" && path == "/api/clipboard") {
+        std::wstring wideBody = Utf8ToWide(body);
+        JsonValue parsed;
+        if (!ParseJson(wideBody, &parsed) ||
+            parsed.type != JsonValue::Type::Object) {
+            SendHttpResponse(clientSock, 400, "Bad Request", "text/plain",
+                             "Invalid JSON", 12);
+            return;
+        }
+        std::wstring clipText = parsed.GetString(L"text", L"");
+        bool ok = TryWriteClipboardTextW(clipText);
+        JsonValue res = JsonValue::MakeObject();
+        res.Set(L"ok", JsonValue::MakeBool(ok));
+        SendJsonResponse(clientSock, 200, "OK", res);
+        return;
+    }
+
+    SendHttpResponse(clientSock, 404, "Not Found", "text/plain", "Not Found",
+                     9);
+}
+
+// Background thread running the ephemeral 127.0.0.1 HTTP server until closed or
+// idle
+static DWORD WINAPI SettingsServerThreadProc(LPVOID) {
+    ComApartmentScope comScope(COINIT_APARTMENTTHREADED |
+                               COINIT_DISABLE_OLE1DDE);
+    auto signalStartupFailed = []() {
+        {
+            std::lock_guard<std::mutex> lock(g_settingsServer.mutex);
+            g_settingsServer.running = false;
+            g_settingsServer.ready = false;
+        }
+        g_settingsServer.readyCv.notify_all();
+    };
+
+    WsaScope wsaScope;
+    if (!wsaScope.initialized) {
+        signalStartupFailed();
+        return 0;
+    }
+
+    SOCKET listenSock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (listenSock == INVALID_SOCKET) {
+        signalStartupFailed();
+        return 0;
+    }
+
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    addr.sin_port = 0;  // Ephemeral free loopback port
+
+    sockaddr_in boundAddr{};
+    int boundLen = sizeof(boundAddr);
+    if (bind(listenSock, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) !=
+            0 ||
+        listen(listenSock, 16) != 0 ||
+        getsockname(listenSock, reinterpret_cast<sockaddr*>(&boundAddr),
+                    &boundLen) != 0) {
+        closesocket(listenSock);
+        signalStartupFailed();
+        return 0;
+    }
+
+    uint16_t boundPort = ntohs(boundAddr.sin_port);
+    std::string token = GenerateSessionToken();
+    ULONGLONG startTick = GetTickCount64();
+
+    {
+        std::lock_guard<std::mutex> lock(g_settingsServer.mutex);
+        g_settingsServer.listenSocket = listenSock;
+        g_settingsServer.port = boundPort;
+        g_settingsServer.token = token;
+        g_settingsServer.ready = true;
+        g_settingsServer.clientConnected = false;
+        g_settingsServer.lastActivityTick = startTick;
+        g_settingsServer.shutdownDeadlineTick = 0;
+    }
+    g_settingsServer.readyCv.notify_all();
+
+    Wh_Log(L"Settings GUI loopback server listening on 127.0.0.1:%u",
+           boundPort);
+
+    while (!g_unloading) {
+        {
+            std::lock_guard<std::mutex> lock(g_settingsServer.mutex);
+            if (g_settingsServer.stopRequested) {
+                break;
+            }
+            ULONGLONG now = GetTickCount64();
+            if (g_settingsServer.shutdownDeadlineTick > 0 &&
+                now >= g_settingsServer.shutdownDeadlineTick) {
+                break;
+            }
+            ULONGLONG idleLimit =
+                g_settingsServer.clientConnected ? 600000ULL : 120000ULL;
+            if (!g_settingsServer.browseDialogOpen &&
+                now > g_settingsServer.lastActivityTick &&
+                (now - g_settingsServer.lastActivityTick) >= idleLimit) {
+                break;
+            }
+        }
+
+        fd_set readSet;
+        FD_ZERO(&readSet);
+        FD_SET(listenSock, &readSet);
+        timeval tv{};
+        tv.tv_sec = 0;
+        tv.tv_usec = 200000;  // 200ms responsive shutdown polling
+
+        int ready = select(0, &readSet, nullptr, nullptr, &tv);
+        if (ready == SOCKET_ERROR) {
+            break;
+        }
+        if (ready == 0) {
+            continue;
+        }
+
+        SOCKET clientSock = accept(listenSock, nullptr, nullptr);
+        if (clientSock == INVALID_SOCKET) {
+            continue;
+        }
+
+        HandleSettingsHttpClient(clientSock, boundPort, token);
+        closesocket(clientSock);
+    }
+
+    bool shouldCloseSocket = false;
+    {
+        std::lock_guard<std::mutex> lock(g_settingsServer.mutex);
+        if (g_settingsServer.listenSocket == listenSock) {
+            g_settingsServer.listenSocket = INVALID_SOCKET;
+            shouldCloseSocket = true;
+        }
+        g_settingsServer.port = 0;
+        g_settingsServer.token.clear();
+        g_settingsServer.ready = false;
+        g_settingsServer.running = false;
+        g_settingsServer.stopRequested = false;
+    }
+    g_settingsServer.readyCv.notify_all();
+    if (shouldCloseSocket) {
+        closesocket(listenSock);
+    }
+    Wh_Log(L"Settings GUI loopback server stopped");
+    return 0;
+}
+
+// Resolve Microsoft Edge or Chromium path for frameless `--app` Settings window
+// launch
+static std::wstring FindAppModeBrowserPath() {
+    static constexpr PCWSTR kCandidates[] = {
+        L"msedge.exe",
+        L"%ProgramFiles(x86)%\\Microsoft\\Edge\\Application\\msedge.exe",
+        L"%ProgramFiles%\\Microsoft\\Edge\\Application\\msedge.exe",
+        L"chrome.exe",
+        L"brave.exe",
+    };
+
+    for (PCWSTR cand : kCandidates) {
+        std::wstring resolved = ResolveCommandPath(cand);
+        if (!resolved.empty() && PathFileExistsW(resolved.c_str())) {
+            return resolved;
+        }
+    }
+    return L"";
+}
+
+// Locate an open Settings GUI app window by its title (optionally skipping a
+// stale HWND)
+static HWND FindSettingsGuiWindow(HWND ignoreWnd = nullptr) {
+    struct FindCtx {
+        HWND ignore;
+        HWND found;
+    } ctx{ignoreWnd, nullptr};
+
+    EnumWindows(
+        [](HWND hWnd, LPARAM lParam) -> BOOL {
+            auto* c = reinterpret_cast<FindCtx*>(lParam);
+            if (hWnd == c->ignore || !IsWindowVisible(hWnd)) {
+                return TRUE;
+            }
+            WCHAR title[256]{};
+            if (GetWindowTextW(hWnd, title, ARRAYSIZE(title)) > 0 &&
+                wcsstr(title,
+                       L"Dynamic Explorer Command Bar \u2014 Settings") !=
+                    nullptr) {
+                c->found = hWnd;
+                return FALSE;
+            }
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&ctx));
+    return ctx.found;
+}
+
+// Start the ephemeral loopback server (if needed) and open the Settings GUI
+// maximized
+static void OpenSettingsGui(HWND /*hExplorerWnd*/) {
+    if (g_unloading) {
+        return;
+    }
+
+    RunShellWorkOnWorkerThread([]() {
+        uint16_t port = 0;
+        std::string token;
+        bool needWait = false;
+        bool wasAlreadyRunning = false;
+
+        {
+            std::lock_guard<std::mutex> lock(g_settingsServer.mutex);
+            // Reap a previously finished server thread before starting a fresh
+            // session
+            if (g_settingsServer.thread && !g_settingsServer.running) {
+                WaitForSingleObject(g_settingsServer.thread, 2000);
+                CloseHandle(g_settingsServer.thread);
+                g_settingsServer.thread = nullptr;
+            }
+
+            if (g_settingsServer.running && g_settingsServer.ready &&
+                g_settingsServer.port > 0) {
+                wasAlreadyRunning = true;
+                port = g_settingsServer.port;
+                token = g_settingsServer.token;
+                g_settingsServer.lastActivityTick = GetTickCount64();
+                g_settingsServer.shutdownDeadlineTick = 0;
+            } else if (g_settingsServer.running) {
+                needWait = true;
+            } else {
+                g_settingsServer.stopRequested = false;
+                g_settingsServer.running = true;
+                g_settingsServer.ready = false;
+                g_settingsServer.port = 0;
+                needWait = true;
+                g_settingsServer.thread = CreateThread(
+                    nullptr, 0, SettingsServerThreadProc, nullptr, 0, nullptr);
+                if (!g_settingsServer.thread) {
+                    g_settingsServer.running = false;
+                    return;
+                }
+            }
+        }
+
+        // Reuse and maximize an already-open Settings window instead of
+        // spawning a duplicate
+        if (wasAlreadyRunning) {
+            if (HWND hExisting = FindSettingsGuiWindow()) {
+                ShowWindow(hExisting, SW_SHOWMAXIMIZED);
+                SetForegroundWindow(hExisting);
+                return;
+            }
+        }
+
+        if (needWait) {
+            std::unique_lock<std::mutex> lock(g_settingsServer.mutex);
+            g_settingsServer.readyCv.wait_for(
+                lock, std::chrono::seconds(2), []() {
+                    return g_settingsServer.ready ||
+                           !g_settingsServer.running ||
+                           g_settingsServer.stopRequested || g_unloading.load();
+                });
+            port = g_settingsServer.port;
+            token = g_settingsServer.token;
+        }
+
+        if (port == 0 || token.empty() || g_unloading) {
+            return;
+        }
+
+        std::wstring url = L"http://127.0.0.1:" + std::to_wstring(port) +
+                           L"/?token=" + Utf8ToWide(token);
+
+        HWND hPreExisting = FindSettingsGuiWindow();
+        std::wstring browser = FindAppModeBrowserPath();
+        if (!browser.empty()) {
+            std::wstring params =
+                L"--app=" + QuoteArg(url) + L" --start-maximized";
+            ShellExecuteW(nullptr, L"open", browser.c_str(), params.c_str(),
+                          nullptr, SW_SHOWMAXIMIZED);
+        } else {
+            ShellExecuteW(nullptr, L"open", url.c_str(), nullptr, nullptr,
+                          SW_SHOWMAXIMIZED);
+        }
+
+        // Wait for the new Settings window and re-confirm maximized state
+        // across Edge's initial layout settle
+        HWND hSettingsWnd = nullptr;
+        for (int attempt = 0; attempt < 40 && !g_unloading; attempt++) {
+            Sleep(100);
+            hSettingsWnd = FindSettingsGuiWindow(hPreExisting);
+            if (hSettingsWnd) {
+                break;
+            }
+        }
+        if (hSettingsWnd) {
+            ShowWindow(hSettingsWnd, SW_SHOWMAXIMIZED);
+            SetForegroundWindow(hSettingsWnd);
+            for (int settle = 0; settle < 5 && !g_unloading; settle++) {
+                Sleep(120);
+                if (!IsWindow(hSettingsWnd)) {
+                    break;
+                }
+                if (!IsZoomed(hSettingsWnd)) {
+                    ShowWindow(hSettingsWnd, SW_SHOWMAXIMIZED);
+                }
+            }
+        }
+    });
+}
+
+// Stop the on-demand loopback server cleanly during Wh_ModUninit
+static void StopSettingsServer() {
+    HANDLE threadToJoin = nullptr;
+
+    {
+        std::lock_guard<std::mutex> lock(g_settingsServer.mutex);
+        g_settingsServer.stopRequested = true;
+        if (g_settingsServer.listenSocket != INVALID_SOCKET) {
+            closesocket(g_settingsServer.listenSocket);
+            g_settingsServer.listenSocket = INVALID_SOCKET;
+        }
+        threadToJoin = g_settingsServer.thread;
+        g_settingsServer.thread = nullptr;
+    }
+    g_settingsServer.readyCv.notify_all();
+
+    if (threadToJoin) {
+        WaitForSingleObject(threadToJoin, 3000);
+        CloseHandle(threadToJoin);
+    }
+}
+
+// ============================================================================
+// Embedded 100% Offline Fluent Settings GUI (HTML / CSS / JS)
+// ============================================================================
+
+// Assemble and cache the embedded offline Fluent Settings GUI document once
+static std::string_view GetSettingsGuiHtml() {
+    static const std::string kHtml = std::string(R"DECB_UI_HEAD(<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dynamic Explorer Command Bar — Settings</title>
+<link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f3f3f3;
+  --surface: #ffffff;
+  --surface-alt: #fbfbfb;
+  --surface-hover: rgba(0, 0, 0, 0.045);
+  --surface-active: rgba(0, 103, 192, 0.09);
+  --border: rgba(0, 0, 0, 0.09);
+  --border-strong: rgba(0, 0, 0, 0.16);
+  --text: #1a1a1a;
+  --text-sec: #5c5c5c;
+  --accent: #0067c0;
+  --accent-hover: #005a9e;
+  --accent-text: #ffffff;
+  --danger: #c42b1c;
+  --danger-bg: rgba(196, 43, 28, 0.1);
+  --success: #0f7b0f;
+  --success-bg: #dff6dd;
+  --warn: #9d5d00;
+  --warn-bg: #fff4ce;
+  --err-bg: #fde7e9;
+  --cmdbar-bg: #f6f6f6;
+  --flyout-bg: #ffffff;
+  --sel-bg: rgba(0, 103, 192, 0.22);
+  --sel-text: #1a1a1a;
+  --scroll-thumb: rgba(0, 0, 0, 0.22);
+  --scroll-thumb-hover: rgba(0, 0, 0, 0.38);
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.06);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.18);
+  --radius: 8px;
+  --ease: cubic-bezier(0.1, 0.9, 0.2, 1);
+  --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #202020;
+  --surface: #2b2b2b;
+  --surface-alt: #252525;
+  --surface-hover: rgba(255, 255, 255, 0.06);
+  --surface-active: rgba(96, 205, 255, 0.13);
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.17);
+  --text: #f3f3f3;
+  --text-sec: #a6a6a6;
+  --accent: #60cdff;
+  --accent-hover: #7ad6ff;
+  --accent-text: #001a29;
+  --danger: #ff99a4;
+  --danger-bg: rgba(255, 153, 164, 0.14);
+  --success: #6ccb5f;
+  --success-bg: #1e3522;
+  --warn: #fce100;
+  --warn-bg: #3b3116;
+  --err-bg: #442126;
+  --cmdbar-bg: #1c1c1c;
+  --flyout-bg: #2c2c2c;
+  --sel-bg: rgba(96, 205, 255, 0.32);
+  --sel-text: #ffffff;
+  --scroll-thumb: rgba(255, 255, 255, 0.2);
+  --scroll-thumb-hover: rgba(255, 255, 255, 0.36);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.28);
+  --shadow-lg: 0 14px 36px rgba(0, 0, 0, 0.55);
+}
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+  border-radius: 99px;
+  border: 1.5px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); background-clip: content-box; }
+::-webkit-scrollbar-corner { background: transparent; }
+::selection { background: var(--sel-bg); color: var(--sel-text); }
+input, textarea { caret-color: var(--accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+html, body {
+  margin: 0; padding: 0; height: 100%;
+  font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  font-size: 13.5px; color: var(--text); background: var(--bg);
+  overflow: hidden; user-select: none;
+  transition: background 200ms var(--ease), color 200ms var(--ease);
+}
+.fluent {
+  font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets", sans-serif;
+  font-size: 15px; line-height: 1; display: inline-flex;
+  align-items: center; justify-content: center;
+}
+.app { display: flex; flex-direction: column; height: 100vh; }
+
+/* Top Header + Disconnected Banner + Live Preview */
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; padding: 10px 16px; background: var(--surface);
+  border-bottom: 1px solid var(--border); flex-shrink: 0;
+}
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand-icon {
+  width: 30px; height: 30px; display: flex; align-items: center;
+  justify-content: center; flex-shrink: 0;
+}
+.brand-icon img { width: 28px; height: 28px; object-fit: contain; display: block; }
+.brand-title { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand-sub { font-size: 11.5px; color: var(--text-sec); }
+.top-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+.conn-banner {
+  display: none; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 9px 16px; background: var(--err-bg); border-bottom: 1px solid var(--danger);
+  color: var(--text); font-size: 13px; flex-shrink: 0;
+  animation: slideDown 200ms var(--ease-spring);
+}
+.conn-banner.show { display: flex; }
+
+.preview-strip {
+  padding: 10px 16px 12px; background: var(--surface-alt);
+  border-bottom: 1px solid var(--border); flex-shrink: 0;
+}
+.preview-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; margin-bottom: 8px; flex-wrap: wrap;
+}
+.preview-title {
+  font-size: 11.5px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.05em; color: var(--text-sec);
+  display: flex; align-items: center; gap: 6px;
+}
+.preview-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cmdbar-shell {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 44px; padding: 4px 10px; border-radius: var(--radius);
+  background: var(--cmdbar-bg); border: 1px solid var(--border);
+  overflow-x: auto; overflow-y: visible; position: relative;
+}
+.cmdbar-group { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.cmd-btn {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px;
+  padding: 0 8px; border-radius: 5px; border: 1px solid transparent;
+  background: transparent; color: var(--text); font: inherit; font-size: 12.5px;
+  cursor: pointer; white-space: nowrap;
+  transition: background 140ms var(--ease), border-color 140ms var(--ease),
+              opacity 140ms var(--ease), transform 100ms var(--ease);
+}
+.cmd-btn:hover { background: var(--surface-hover); }
+.cmd-btn:active { transform: scale(0.96); }
+.cmd-btn.custom.selected-btn {
+  background: var(--surface-active); border-color: var(--accent);
+}
+.cmd-btn.disabled-btn { opacity: 0.38; }
+.cmd-btn img { width: 16px; height: 16px; object-fit: contain; display: block; }
+.cmd-sep {
+  width: 1px; height: 18px; background: var(--border-strong); margin: 0 4px; flex-shrink: 0;
+}
+.cmd-caret { font-size: 10px; opacity: 0.75; margin-left: -2px; }
+
+/* Floating Preview Flyout & Custom Fluent Context Menu */
+.preview-flyout, .ctx-menu {
+  position: fixed; z-index: 950; min-width: 196px; max-width: 320px;
+  padding: 4px; border-radius: 8px; background: var(--flyout-bg);
+  border: 1px solid var(--border-strong); box-shadow: var(--shadow-lg);
+  transform-origin: top left;
+  animation: flyIn 170ms var(--ease-spring);
+}
+.ctx-menu { display: none; z-index: 1050; min-width: 188px; }
+.ctx-menu.open { display: block; }
+@keyframes flyIn {
+  from { opacity: 0; transform: translateY(-6px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fadeTab {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes editorIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes modalIn {
+  from { opacity: 0; transform: scale(0.95) translateY(8px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+.fly-item {
+  display: flex; align-items: center; gap: 9px; width: 100%;
+  padding: 7px 10px; border-radius: 5px; border: none; background: transparent;
+  color: var(--text); font: inherit; font-size: 12.5px; text-align: left;
+  cursor: pointer; transition: background 110ms var(--ease), transform 80ms;
+}
+.fly-item:hover { background: var(--surface-hover); }
+.fly-item:active { transform: scale(0.98); }
+.fly-item.disabled { opacity: 0.42; pointer-events: none; }
+.fly-item.danger { color: var(--danger); }
+.fly-item.danger:hover { background: var(--danger-bg); }
+.fly-item img { width: 15px; height: 15px; object-fit: contain; }
+.fly-sep { height: 1px; background: var(--border); margin: 4px 6px; }
+.fly-badge {
+  margin-left: auto; font-size: 10.5px; padding: 1px 6px; border-radius: 99px;
+  background: var(--surface-active); color: var(--accent);
+}
+.fly-shortcut {
+  margin-left: auto; padding-left: 18px; font-size: 11px; color: var(--text-sec);
+}
+
+/* Main Workspace */
+.workspace { display: flex; flex: 1; min-height: 0; overflow: hidden; }
+.sidebar {
+  width: 214px; padding: 10px 8px; background: var(--surface-alt);
+  border-right: 1px solid var(--border); display: flex; flex-direction: column;
+  gap: 3px; flex-shrink: 0; overflow-y: auto;
+}
+.nav-btn {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 9px 12px; border-radius: 6px; border: none; background: transparent;
+  color: var(--text); font: inherit; font-size: 13px; font-weight: 500;
+  cursor: pointer; text-align: left; position: relative;
+  transition: background 160ms var(--ease), color 160ms var(--ease), transform 90ms;
+}
+.nav-btn:hover { background: var(--surface-hover); }
+.nav-btn:active { transform: scale(0.98); }
+.nav-btn.active { background: var(--surface-active); color: var(--accent); font-weight: 600; }
+.nav-btn::before {
+  content: ""; position: absolute; left: 2px; top: 50%; bottom: 50%;
+  width: 3px; border-radius: 3px; background: var(--accent); opacity: 0;
+  transition: top 200ms var(--ease-spring), bottom 200ms var(--ease-spring), opacity 160ms;
+}
+.nav-btn.active::before { top: 8px; bottom: 8px; opacity: 1; }
+.nav-count {
+  margin-left: auto; font-size: 11px; padding: 1px 7px; border-radius: 99px;
+  background: var(--surface-hover); color: var(--text-sec);
+}
+.sidebar-bottom {
+  margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 4px;
+}
+.sidebar-foot {
+  padding: 2px 12px 4px; font-size: 11px; color: var(--text-sec);
+}
+.about-hero { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.about-hero img { width: 48px; height: 48px; object-fit: contain; }
+.about-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 14px; }
+.about-kv { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 12.5px; }
+.about-kv:last-child { border-bottom: none; }
+.about-k { color: var(--text-sec); }
+.about-v { font-weight: 500; text-align: right; word-break: break-all; user-select: text; }
+.about-link { color: var(--accent); text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
+.about-link:hover { text-decoration: underline; }
+.kbd { font-family: Consolas, monospace; font-size: 11.5px; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border-strong); background: var(--surface); }
+
+.content { flex: 1; min-width: 0; overflow-y: auto; padding: 16px 20px 64px; }
+.tab-pane { display: none; }
+.tab-pane.active { display: block; animation: fadeTab 230ms var(--ease-spring); }
+
+/* Validation Summary Banner */
+.val-banner {
+  display: none; margin-bottom: 14px; padding: 12px 14px; border-radius: var(--radius);
+  background: var(--err-bg); border: 1.5px solid var(--danger);
+}
+.val-banner.show { display: block; animation: slideDown 200ms var(--ease-spring); }
+.val-head {
+  display: flex; align-items: center; justify-content: space-between;
+  font-weight: 600; font-size: 13.5px; margin-bottom: 6px;
+}
+.val-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; }
+.val-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12.5px; }
+
+/* Panels & Section Headings */
+.split-grid {
+  display: grid; grid-template-columns: minmax(290px, 370px) minmax(0, 1fr);
+  gap: 16px; align-items: start;
+}
+.panel {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow-sm);
+}
+.panel.editor-anim { animation: editorIn 200ms var(--ease-spring); }
+.panel-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 12px 14px; border-bottom: 1px solid var(--border); flex-wrap: wrap;
+}
+.section-title { font-size: 16.5px; font-weight: 600; letter-spacing: -0.01em; }
+.panel-body { padding: 14px; }
+
+/* Tree List & Animated Collapsible Sub-items */
+.tree-list { padding: 6px; max-height: calc(100vh - 295px); overflow-y: auto; }
+.tree-row-wrap { margin-bottom: 2px; }
+.tree-row {
+  display: flex; align-items: center; gap: 6px; padding: 7px 8px;
+  border-radius: 6px; border: 1px solid transparent; cursor: pointer;
+  transition: background 140ms var(--ease), border-color 140ms var(--ease), transform 90ms;
+}
+.tree-row:hover { background: var(--surface-hover); }
+.tree-row.selected { background: var(--surface-active); border-color: var(--accent); }
+.tree-row.drag-over { border-top: 2px solid var(--accent); background: var(--surface-active); }
+.tree-row.dragging { opacity: 0.45; }
+.drag-handle { cursor: grab; color: var(--text-sec); padding: 2px; font-size: 13px; flex-shrink: 0; }
+.chev-btn {
+  width: 20px; height: 20px; border: none; background: transparent;
+  color: var(--text-sec); border-radius: 4px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  transition: transform 200ms var(--ease-spring), background 120ms, color 120ms;
+}
+.chev-btn:hover { background: var(--surface-hover); color: var(--text); }
+.chev-btn.collapsed { transform: rotate(-90deg); }
+.chev-spacer { width: 20px; flex-shrink: 0; }
+.tree-children {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition: grid-template-rows 220ms var(--ease-spring), opacity 180ms var(--ease);
+}
+.tree-children.collapsed {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+}
+.tree-children-inner { overflow: hidden; min-height: 0; }
+
+.row-ico { width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.row-ico img { width: 16px; height: 16px; object-fit: contain; }
+.row-main { min-width: 0; flex: 1; }
+.row-title { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row-sub { font-size: 11px; color: var(--text-sec); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row-tags { display: flex; gap: 4px; flex-shrink: 0; }
+.tag {
+  font-size: 10.5px; padding: 1px 6px; border-radius: 99px;
+  background: var(--surface-hover); color: var(--text-sec); border: 1px solid var(--border);
+}
+.tag.accent { background: var(--surface-active); color: var(--accent); border-color: transparent; }
+.tag.warn { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
+.row-order-btns { display: flex; gap: 2px; opacity: 0; transition: opacity 140ms var(--ease); }
+.tree-row:hover .row-order-btns, .tree-row.selected .row-order-btns { opacity: 1; }
+.inline-editor-slot { margin: 6px 0 10px 0; }
+
+/* Buttons, Inputs, Chips & NumberBox */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border-strong);
+  background: var(--surface); color: var(--text); font: inherit; font-size: 12.5px;
+  font-weight: 500; cursor: pointer;
+  transition: background 150ms var(--ease), border-color 150ms var(--ease),
+              opacity 150ms var(--ease), transform 90ms var(--ease), box-shadow 150ms var(--ease);
+}
+.btn:hover:not(:disabled) { background: var(--surface-hover); }
+.btn:active:not(:disabled) { transform: scale(0.97); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn.primary { background: var(--accent); color: var(--accent-text); border-color: transparent; font-weight: 600; }
+.btn.primary:hover:not(:disabled) { background: var(--accent-hover); box-shadow: 0 2px 10px rgba(0, 103, 192, 0.28); }
+.btn.danger { color: var(--danger); border-color: transparent; background: var(--danger-bg); }
+.btn.danger:hover:not(:disabled) { filter: brightness(1.06); }
+.btn.sm { padding: 4px 9px; font-size: 12px; }
+.btn.icon-only { padding: 4px 6px; min-width: 26px; }
+
+.input, .select, .textarea {
+  width: 100%; padding: 6px 9px; border-radius: 5px;
+  border: 1px solid var(--border-strong); background: var(--surface-alt);
+  color: var(--text); font: inherit; font-size: 13px; outline: none; user-select: text;
+  transition: border-color 140ms var(--ease), box-shadow 140ms var(--ease);
+}
+.input:focus, .select:focus, .textarea:focus {
+  border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent);
+}
+.input.invalid, .select.invalid {
+  border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger);
+}
+.textarea { min-height: 150px; font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; resize: vertical; }
+.select-sm { width: auto; padding: 4px 8px; font-size: 12px; }
+.input-row { display: flex; gap: 6px; align-items: center; }
+
+.numbox {
+  display: inline-flex; align-items: center; border-radius: 6px;
+  border: 1px solid var(--border-strong); background: var(--surface);
+  overflow: hidden; transition: opacity 150ms var(--ease), border-color 150ms var(--ease);
+}
+.numbox:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.numbox.is-disabled { opacity: 0.45; pointer-events: none; }
+.numbox-btn {
+  width: 32px; height: 32px; border: none; background: transparent; color: var(--text);
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  transition: background 110ms, transform 80ms;
+}
+.numbox-btn:hover { background: var(--surface-hover); }
+.numbox-btn:active { transform: scale(0.92); }
+.numbox-input {
+  width: 68px; height: 32px; border: none; border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border); background: var(--surface-alt);
+  color: var(--text); text-align: center; font: inherit; font-weight: 600;
+  font-variant-numeric: tabular-nums; outline: none; user-select: text;
+}
+.numbox-input::-webkit-inner-spin-button,
+.numbox-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.numbox-unit { padding: 0 9px; font-size: 12px; color: var(--text-sec); border-right: 1px solid var(--border); }
+
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field.full { grid-column: 1 / -1; }
+.field label { font-size: 12px; font-weight: 500; color: var(--text-sec); display: flex; justify-content: space-between; align-items: center; }
+.hint { font-size: 11.5px; color: var(--text-sec); line-height: 1.4; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.chip {
+  font-size: 11px; padding: 2px 8px; border-radius: 99px;
+  border: 1px solid var(--border); background: var(--surface-alt);
+  color: var(--text-sec); cursor: pointer; font-family: Consolas, monospace;
+  transition: background 120ms var(--ease), color 120ms var(--ease),
+              border-color 120ms var(--ease), transform 80ms;
+}
+.chip:hover { background: var(--surface-active); color: var(--accent); border-color: var(--accent); }
+.chip:active { transform: scale(0.95); }
+.chip.active {
+  background: var(--accent); color: var(--accent-text);
+  border-color: var(--accent); font-weight: 600;
+}
+
+/* Fluent Toggle Switch */
+.toggle-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 11px 14px; border-radius: 6px; background: var(--surface-alt);
+  border: 1px solid var(--border);
+  transition: border-color 140ms var(--ease), background 140ms var(--ease);
+}
+.toggle-row:hover { border-color: var(--border-strong); }
+.toggle-row + .toggle-row { margin-top: 8px; }
+.toggle-info { min-width: 0; }
+.toggle-title { font-weight: 500; font-size: 13.5px; }
+.toggle-desc { font-size: 12px; color: var(--text-sec); margin-top: 2px; }
+.switch { position: relative; width: 40px; height: 20px; flex-shrink: 0; display: inline-block; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.slider {
+  position: absolute; inset: 0; border-radius: 99px; cursor: pointer;
+  background: transparent; border: 1px solid var(--text-sec);
+  transition: background 180ms var(--ease), border-color 180ms var(--ease);
+}
+.slider::before {
+  content: ""; position: absolute; width: 12px; height: 12px; left: 3px; top: 50%;
+  transform: translate(0, -50%);
+  border-radius: 50%; background: var(--text-sec);
+  transition: transform 200ms var(--ease-spring), background 160ms var(--ease), width 120ms;
+}
+.switch:active .slider::before { width: 14px; }
+.switch input:checked + .slider { background: var(--accent); border-color: var(--accent); }
+.switch input:checked + .slider::before { transform: translate(20px, -50%); background: var(--accent-text); }
+.switch:active input:checked + .slider::before { transform: translate(18px, -50%); }
+.switch-inline { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12.5px; }
+.toggles-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+
+/* Built-in Buttons & Shell Extensions */
+.builtin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 10px; }
+.builtin-card {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--radius);
+  transition: border-color 140ms var(--ease), transform 140ms var(--ease);
+}
+.builtin-card:hover { border-color: var(--border-strong); }
+.builtin-name { font-weight: 500; min-width: 112px; flex-shrink: 0; font-size: 13px; }
+.hide-wrap { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; font-size: 11.5px; color: var(--text-sec); }
+.ext-list { display: flex; flex-direction: column; gap: 8px; }
+.ext-card {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 11px 14px; background: var(--surface-alt); border: 1px solid var(--border);
+  border-radius: var(--radius);
+  transition: border-color 140ms var(--ease), transform 140ms var(--ease);
+}
+.ext-card:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+.ext-meta { min-width: 0; flex: 1; }
+.ext-title { font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ext-guid { font-family: Consolas, monospace; font-size: 11.5px; color: var(--text-sec); margin-top: 2px; word-break: break-all; user-select: text; }
+
+/* Glyph Picker Modal */
+.modal-backdrop {
+  position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5); z-index: 1000;
+  display: none; align-items: center; justify-content: center; padding: 16px;
+}
+.modal-backdrop.open { display: flex; }
+.modal {
+  width: min(640px, 100%); max-height: 82vh; background: var(--surface);
+  border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: var(--shadow-lg);
+  display: flex; flex-direction: column; overflow: hidden;
+  animation: modalIn 200ms var(--ease-spring);
+}
+.glyph-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+  gap: 6px; padding: 12px; overflow-y: auto;
+}
+.glyph-cell {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 8px 4px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--surface-alt); color: var(--text); cursor: pointer;
+  transition: background 120ms, border-color 120ms, transform 100ms;
+}
+.glyph-cell:hover { background: var(--surface-active); border-color: var(--accent); transform: translateY(-1px); }
+.glyph-cell .fluent { font-size: 20px; }
+.glyph-cell span:last-child { font-size: 10px; color: var(--text-sec); text-align: center; }
+
+/* High-Contrast Bottom-Center Fluent InfoBar Toast */
+.toast {
+  position: fixed; left: 50%; bottom: 20px; z-index: 1100;
+  min-width: 280px; max-width: min(560px, calc(100vw - 32px));
+  display: flex; align-items: center; gap: 10px;
+  padding: 11px 14px; border-radius: 8px;
+  box-shadow: var(--shadow-lg); font-size: 13px; font-weight: 500;
+  opacity: 0; transform: translateX(-50%) translateY(18px) scale(0.97); pointer-events: none;
+  transition: opacity 200ms var(--ease), transform 220ms var(--ease-spring);
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); pointer-events: auto; }
+.toast.ok { background: var(--success-bg); border: 1.5px solid var(--success); color: var(--text); }
+.toast.ok .toast-ico { color: var(--success); }
+.toast.err { background: var(--err-bg); border: 1.5px solid var(--danger); color: var(--text); }
+.toast.err .toast-ico { color: var(--danger); }
+.toast.warn { background: var(--warn-bg); border: 1.5px solid var(--warn); color: var(--text); }
+.toast.warn .toast-ico { color: var(--warn); }
+.toast-msg { flex: 1; line-height: 1.35; }
+.toast-close {
+  border: none; background: transparent; color: var(--text-sec); cursor: pointer;
+  padding: 2px 5px; border-radius: 4px;
+}
+.toast-close:hover { background: var(--surface-hover); color: var(--text); }
+.empty-state { padding: 28px 16px; text-align: center; color: var(--text-sec); }
+
+@media (max-width: 960px) {
+  .workspace { flex-direction: column; }
+  .sidebar {
+    width: 100%; flex-direction: row; border-right: none;
+    border-bottom: 1px solid var(--border); padding: 6px 10px; overflow-x: auto;
+  }
+  .nav-btn { width: auto; white-space: nowrap; padding: 7px 10px; }
+  .nav-btn::before { left: 50%; right: 50%; top: auto; bottom: 1px; width: auto; height: 2.5px; transition: left 200ms var(--ease-spring), right 200ms var(--ease-spring), opacity 160ms; }
+  .nav-btn.active::before { left: 8px; right: 8px; top: auto; bottom: 1px; }
+  .sidebar-bottom { margin-top: 0; padding-top: 0; border-top: none; flex-direction: row; }
+  .sidebar-foot { display: none; }
+  .split-grid { grid-template-columns: 1fr; }
+  .tree-list { max-height: none; }
+  #editorDock { display: none; }
+  .form-grid, .toggles-grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+)DECB_UI_HEAD") + std::string(R"DECB_UI_BODY(<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon"><img src="/favicon.png" alt=""></div>
+      <div>
+        <div class="brand-title">Dynamic Explorer Command Bar</div>
+        <div class="brand-sub" id="statusSubtitle">Loading configuration...</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="btn sm" id="btnThemeToggle" title="Toggle preview & UI theme">
+        <span class="fluent">&#xE793;</span><span id="themeLabel">Theme</span>
+      </button>
+      <button class="btn sm" id="btnReload" title="Discard unsaved edits">
+        <span class="fluent">&#xE72C;</span>Reload
+      </button>
+      <button class="btn" id="btnSave" disabled title="Save config.json and refresh all File Explorer windows (Ctrl+S)">
+        <span class="fluent">&#xE74E;</span><span id="saveLabel">Saved</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="conn-banner" id="connBanner">
+    <div style="display:flex;align-items:center;gap:9px">
+      <span class="fluent" style="color:var(--danger);font-size:16px">&#xEA39;</span>
+      <span><b>Disconnected from File Explorer.</b> The mod was unloaded or the session timed out — close this window and reopen Settings from Explorer to save changes.</span>
+    </div>
+    <button class="btn sm" id="btnRetryConn">Retry</button>
+  </div>
+
+  <section class="preview-strip">
+    <div class="preview-head">
+      <div class="preview-title">
+        <span class="fluent">&#xE8A1;</span> Live Command Bar Preview
+      </div>
+      <div class="preview-controls">
+        <label style="font-size:12px;color:var(--text-sec)">Simulate selection:</label>
+        <select class="select select-sm" id="simSelect">
+          <option value="none">Nothing selected (Folder: Projects)</option>
+          <option value="single_rar">Single .rar (Archive.rar)</option>
+          <option value="multi_arch">Multiple archives (2 files: .rar, .zip)</option>
+          <option value="single_txt">Single .txt (Notes.txt)</option>
+          <option value="single_img">Single image (Photo.png)</option>
+          <option value="single_folder">Single folder (SubFolder)</option>
+          <option value="mixed">Mixed (Report.pdf + Assets folder)</option>
+          <option value="recycle">Recycle Bin (2 items)</option>
+        </select>
+      </div>
+    </div>
+    <div class="cmdbar-shell" id="previewBar"></div>
+  </section>
+
+  <div class="workspace">
+    <nav class="sidebar" id="sidebarNav">
+      <button class="nav-btn active" data-tab="toolbar">
+        <span class="fluent">&#xE8FD;</span><span>Toolbar &amp; Menus</span>
+        <span class="nav-count" id="navItemCount">0</span>
+      </button>
+      <button class="nav-btn" data-tab="shellext">
+        <span class="fluent">&#xE7B8;</span><span>Shell Extensions</span>
+      </button>
+      <button class="nav-btn" data-tab="builtin">
+        <span class="fluent">&#xE8A9;</span><span>Built-in Buttons</span>
+      </button>
+      <button class="nav-btn" data-tab="layout">
+        <span class="fluent">&#xE9E9;</span><span>Layout &amp; Behavior</span>
+      </button>
+      <button class="nav-btn" data-tab="backup">
+        <span class="fluent">&#xE8B5;</span><span>Import &amp; Export</span>
+      </button>
+      <div class="sidebar-bottom">
+        <button class="nav-btn" data-tab="about">
+          <span class="fluent">&#xE946;</span><span>About</span>
+          <span class="nav-count">v1.2.0</span>
+        </button>
+        <div class="sidebar-foot" id="sidebarFoot">100% Offline • Localhost</div>
+      </div>
+    </nav>
+    </nav>
+
+    <main class="content">
+      <div class="val-banner" id="valBanner">
+        <div class="val-head">
+          <span><span class="fluent" style="color:var(--danger);margin-right:6px">&#xEA39;</span>Fix these issues before saving:</span>
+          <button class="btn sm" id="btnCloseVal">Dismiss</button>
+        </div>
+        <ul class="val-list" id="valList"></ul>
+      </div>
+
+      <!-- TAB 1: Toolbar & Menus -->
+      <section class="tab-pane active" id="tab-toolbar">
+        <div class="split-grid">
+          <div class="panel">
+            <div class="panel-head">
+              <input class="input" id="itemSearch" placeholder="Filter items..." style="flex:1;min-width:110px">
+              <button class="btn sm primary" id="btnAddButton" title="Add a new button"><span class="fluent">&#xE710;</span>Button</button>
+              <button class="btn sm primary" id="btnAddMenu" title="Add a new dropdown menu"><span class="fluent">&#xE710;</span>Menu</button>
+            </div>
+            <div class="tree-list" id="treeList"></div>
+          </div>
+          <div id="editorDock"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: Shell Extensions -->
+      <section class="tab-pane" id="tab-shellext">
+        <div class="panel" style="margin-bottom:12px">
+          <div class="panel-head">
+            <div class="section-title">Installed Shell Extensions</div>
+            <div class="input-row" style="flex:1;max-width:340px">
+              <input class="input" id="extSearch" placeholder="Search WinRAR, 7-Zip, PowerToys...">
+              <button class="btn sm" id="btnScanExt"><span class="fluent">&#xE72C;</span>Rescan</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="hint" style="margin-bottom:10px">Discovered classic (IContextMenu) and Windows 11 (IExplorerCommand) handlers. Click <b>Add as Dropdown</b> to host any handler natively on your toolbar.</div>
+            <div class="ext-list" id="extList"><div class="empty-state">Click to scan installed shell extensions...</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: Built-in Buttons -->
+      <section class="tab-pane" id="tab-builtin">
+        <div class="panel" style="margin-bottom:14px">
+          <div class="panel-head"><div class="section-title">Built-in Explorer Buttons — Hide &amp; Shorten Labels</div></div>
+          <div class="panel-body">
+            <div class="hint" style="margin-bottom:12px">Type a custom label to shorten default button text, or flip the <b>Hide</b> switch to collapse a button from File Explorer.</div>
+            <div class="builtin-grid" id="builtinGrid"></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div class="section-title">Built-in Separators &amp; Overflow Menu</div></div>
+          <div class="panel-body" id="builtinExtras"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: Layout & Behavior -->
+      <section class="tab-pane" id="tab-layout">
+        <div class="panel">
+          <div class="panel-head"><div class="section-title">Command Bar Placement &amp; Interaction</div></div>
+          <div class="panel-body" id="layoutBody"></div>
+        </div>
+      </section>
+
+      <!-- TAB 5: Import & Export -->
+      <section class="tab-pane" id="tab-backup">
+        <div class="panel" style="margin-bottom:14px">
+          <div class="panel-head"><div class="section-title">JSON Configuration &amp; Windhawk Migration</div></div>
+          <div class="panel-body">
+            <div class="hint" id="configPathHint" style="margin-bottom:12px"></div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px">
+              <button class="btn primary" id="btnExportJson"><span class="fluent">&#xE896;</span>Download config.json</button>
+              <button class="btn" id="btnImportJsonFile"><span class="fluent">&#xE8E5;</span>Import JSON File...</button>
+              <input type="file" id="jsonFileInput" accept=".json,application/json" style="display:none">
+              <button class="btn" id="btnImportWindhawk"><span class="fluent">&#xE895;</span>Load from Windhawk Settings</button>
+              <button class="btn danger" id="btnResetDefaults"><span class="fluent">&#xE74D;</span>Delete config.json &amp; Reset</button>
+            </div>
+            <div class="field">
+              <label><span>Paste JSON to Import</span><button class="btn sm" id="btnApplyPastedJson">Apply Pasted JSON</button></label>
+              <textarea class="textarea" id="pasteJsonArea" placeholder='Paste exported config.json content here...'></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head">
+            <div class="section-title">Export as Windhawk Settings YAML</div>
+            <div style="display:flex;gap:6px">
+              <button class="btn sm" id="btnCopyYaml"><span class="fluent">&#xE8C8;</span>Copy YAML</button>
+              <button class="btn sm" id="btnDownloadYaml"><span class="fluent">&#xE896;</span>Download .yaml</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <textarea class="textarea" id="yamlExportArea" readonly></textarea>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: About -->
+      <section class="tab-pane" id="tab-about">
+        <div class="panel" style="margin-bottom:14px">
+          <div class="panel-body">
+            <div class="about-hero">
+              <img src="/favicon.png" alt="">
+              <div style="flex:1;min-width:200px">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                  <span class="section-title" style="font-size:18px">Dynamic Explorer Command Bar</span>
+                  <span class="tag accent" id="aboutVer">v1.2.0</span>
+                  <span class="tag">MIT License</span>
+                </div>
+                <div class="hint" style="margin-top:4px">
+                  Customize the Windows 11 File Explorer command bar with custom buttons, nested dropdowns, standalone native shell extension menus, silent launchers, and an offline visual Settings GUI.
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <a class="btn sm primary" href="https://github.com/ArvindSaini978/my-windhawk-mods" target="_blank" rel="noopener" style="text-decoration:none">
+                  <span class="fluent">&#xE774;</span>GitHub Repo
+                </a>
+                <button class="btn sm" id="btnCopyCfgPath"><span class="fluent">&#xE8C8;</span>Copy Config Path</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="about-grid">
+          <div class="panel">
+            <div class="panel-head"><div class="section-title">Environment &amp; Storage</div></div>
+            <div class="panel-body" id="aboutEnvBody"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><div class="section-title">Keyboard Shortcuts</div></div>
+            <div class="panel-body">
+              <div class="about-kv"><span class="about-k">Save &amp; Apply</span><span class="about-v"><span class="kbd">Ctrl</span> + <span class="kbd">S</span></span></div>
+              <div class="about-kv"><span class="about-k">Reload Config</span><span class="about-v"><span class="kbd">Ctrl</span> + <span class="kbd">R</span> / <span class="kbd">F5</span></span></div>
+              <div class="about-kv"><span class="about-k">Close Menu / Picker</span><span class="about-v"><span class="kbd">Esc</span></span></div>
+              <div class="about-kv"><span class="about-k">Item Quick Actions</span><span class="about-v">Right-click any item</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-top:14px">
+          <div class="panel-head"><div class="section-title">Author &amp; Credits</div></div>
+          <div class="panel-body">
+            <div class="about-kv"><span class="about-k">Created &amp; Maintained by</span><span class="about-v"><a class="about-link" href="https://github.com/ArvindSaini978" target="_blank" rel="noopener">ArvindSaini978<span class="fluent" style="font-size:11px">&#xE8A7;</span></a></span></div>
+            <div class="about-kv"><span class="about-k">Extended from</span><span class="about-v">Explorer Command Bar by DanRotaru (MIT)</span></div>
+            <div class="about-kv"><span class="about-k">Token Expansion &amp; Thread Dispatch</span><span class="about-v">Explorer Custom Shortcuts &amp; Maxim Fomin</span></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div class="panel" id="editorCard" style="display:none"></div>
+<div class="ctx-menu" id="ctxMenu" role="menu"></div>
+
+<div class="modal-backdrop" id="glyphModal">
+  <div class="modal">
+    <div class="panel-head">
+      <div class="section-title">Segoe Fluent Icons Picker</div>
+      <div class="input-row">
+        <input class="input" id="glyphSearch" placeholder="Search icon name or hex..." style="width:210px">
+        <button class="btn sm" id="btnCloseGlyph">Close</button>
+      </div>
+    </div>
+    <div class="glyph-grid" id="glyphGrid"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite">
+  <span class="fluent toast-ico" id="toastIco">&#xE73E;</span>
+  <span class="toast-msg" id="toastMsg"></span>
+  <button class="toast-close fluent" id="toastClose" title="Dismiss">&#xE711;</button>
+</div>
+<script>
+)DECB_UI_BODY") + std::string(R"DECB_UI_JS1(
+(() => {
+  const TOKEN = new URLSearchParams(location.search).get('token') || '';
+  const $ = id => document.getElementById(id);
+  const EDITOR_CARD = $('editorCard');
+
+  // Ordered to match Windows 11 File Explorer's real command bar layout
+  const BUILTIN_DEFS = [
+    { key: 'new', name: 'New', glyph: 'E710', defaultLabel: 'New', hasLabel: true, hideInRecycle: true },
+    { key: 'cut', name: 'Cut', glyph: 'E8C6', defaultLabel: '' },
+    { key: 'copy', name: 'Copy', glyph: 'E8C8', defaultLabel: '' },
+    { key: 'paste', name: 'Paste', glyph: 'E77F', defaultLabel: '' },
+    { key: 'rename', name: 'Rename', glyph: 'E8AC', defaultLabel: '' },
+    { key: 'share', name: 'Share', glyph: 'E72D', defaultLabel: '' },
+    { key: 'delete', name: 'Delete', glyph: 'E74D', defaultLabel: '' },
+    { key: 'sort', name: 'Sort', glyph: 'E8CB', defaultLabel: 'Sort', hasLabel: true },
+    { key: 'view', name: 'View', glyph: 'E8A9', defaultLabel: 'View', hasLabel: true },
+    { key: 'setAsBackground', name: 'Set as background', glyph: 'E91B', defaultLabel: 'Set as background', hasLabel: true, ctx: 'img' },
+    { key: 'rotateLeft', name: 'Rotate left', glyph: 'E7A7', defaultLabel: 'Rotate left', hasLabel: true, ctx: 'img' },
+    { key: 'rotateRight', name: 'Rotate right', glyph: 'E7A6', defaultLabel: 'Rotate right', hasLabel: true, ctx: 'img' },
+    { key: 'extractAll', name: 'Extract all', glyph: 'E8B7', defaultLabel: 'Extract all', hasLabel: true, ctx: 'arch' },
+    { key: 'emptyRecycleBin', name: 'Empty Recycle Bin', glyph: 'E74D', defaultLabel: 'Empty Recycle Bin', hasLabel: true, ctx: 'recycle' },
+    { key: 'restoreAll', name: 'Restore all', glyph: 'E777', defaultLabel: 'Restore all items', hasLabel: true, ctx: 'recycle' },
+    { key: 'restoreSelected', name: 'Restore selected', glyph: 'E7A7', defaultLabel: 'Restore the selected items', hasLabel: true, ctx: 'recycle' },
+    { key: 'details', name: 'Details pane', glyph: 'E9F9', defaultLabel: 'Details', hasLabel: true, secondary: true }
+  ];
+
+  const EXTRA_HIDES = [
+    { key: 'separatorAfterNew', name: 'Separator after New', desc: 'Hide vertical divider after the New button.' },
+    { key: 'separatorAfterDelete', name: 'Separator after Delete', desc: 'Hide vertical divider after the Delete button.' },
+    { key: 'separatorAfterView', name: 'Separator after View', desc: 'Hide vertical divider after the View button.' },
+    { key: 'moreOptions', name: 'See more (...)', desc: 'Hide the built-in overflow menu button on the main bar.' }
+  ];
+
+  const FLUENT_GLYPHS = [
+    ['E713','Settings'],['E7AC','Open With'],['E7B8','Package / Archive'],['E70D','Chevron Menu'],
+    ['E710','Add / Plus'],['E74D','Delete'],['E8AC','Rename'],['E8C8','Copy'],
+    ['E8C6','Cut'],['E77F','Paste'],['E72D','Share'],['E756','Terminal / CMD'],
+    ['E943','Code / Script'],['E8EF','Calculator'],['E8A5','Document'],['E8B7','Folder'],
+    ['E8DA','Folder Open'],['E838','Folder Fill'],['E8A1','Preview Pane'],['E9F9','Details Pane'],
+    ['E72C','Refresh'],['E721','Search'],['E74E','Save'],['E896','Download'],
+    ['E898','Upload'],['E8E5','Open File'],['E71B','Link'],['E72E','Lock'],
+    ['E785','Unlock'],['E734','Star / Favorite'],['E735','Star Filled'],['E70F','Edit'],
+    ['E8FD','Bulleted List'],['E8CB','Sort'],['E8A9','View / Grid'],['E774','Globe / Web'],
+    ['E768','Play'],['E769','Pause'],['E8D6','Audio / Music'],['E714','Video'],
+    ['E91B','Picture / Image'],['E722','Camera'],['E890','Eye / View'],['E946','Info'],
+    ['E7BA','Warning'],['E8FB','Checkmark'],['E711','Close / X'],['E7A7','Undo'],
+    ['E7A6','Redo'],['E8AB','Switch / Swap'],['E8EC','Find Replace'],['E8D2','Font / Case'],
+    ['E9E9','Dock / Layout'],['E770','App / Tools'],['E7C3','Page'],['E8B5','History / Backup'],
+    ['E90F','Wrench / Repair'],['E7F4','Monitor'],['E749','Print'],['E790','Palette / Theme']
+  ];
+
+  const PARAM_TOKENS = [
+    '%sel%', '%sel_each%', '%sel_each_seq%', '%1', '%path%', '%base%',
+    '%file_name%', '%item_dir%', '%name%', '%ext%', '%c%', '%d_name%', '%p%'
+  ];
+  const FILTER_CHIPS = [
+    'selected', 'none', 'files', 'folders', 'mixed', 'single', 'multi',
+    'single_file', 'multi_file', 'only(rar, zip, 7z)', '-exe', 'hide'
+  ];
+  const KNOWN_INTERNALS = new Set(['settings', 'openwith', 'folderoptions', 'togglepreview', 'toggledetails']);
+
+  const SIM_PRESETS = {
+    none: { count: 0, fileCount: 0, folderCount: 0, extensions: [], paths: [], first: '', firstIsDir: false, folder: 'C:\\Users\\Demo\\Projects', dName: 'Projects', ctx: '' },
+    single_rar: { count: 1, fileCount: 1, folderCount: 0, extensions: ['rar'], paths: ['C:\\Users\\Demo\\Projects\\Archive.rar'], first: 'Archive.rar', firstIsDir: false, folder: 'C:\\Users\\Demo\\Projects', dName: 'Projects', ctx: 'arch' },
+    multi_arch: { count: 2, fileCount: 2, folderCount: 0, extensions: ['rar', 'zip'], paths: ['C:\\Users\\Demo\\Projects\\Archive.rar', 'C:\\Users\\Demo\\Projects\\Backup.zip'], first: 'Archive.rar', firstIsDir: false, folder: 'C:\\Users\\Demo\\Projects', dName: 'Projects', ctx: 'arch' },
+    single_txt: { count: 1, fileCount: 1, folderCount: 0, extensions: ['txt'], paths: ['C:\\Users\\Demo\\Projects\\Notes.txt'], first: 'Notes.txt', firstIsDir: false, folder: 'C:\\Users\\Demo\\Projects', dName: 'Projects', ctx: '' },
+    single_img: { count: 1, fileCount: 1, folderCount: 0, extensions: ['png'], paths: ['C:\\Users\\Demo\\Projects\\Photo.png'], first: 'Photo.png', firstIsDir: false, folder: 'C:\\Users\\Demo\\Projects', dName: 'Projects', ctx: 'img' },
+    single_folder: { count: 1, fileCount: 0, folderCount: 1, extensions: ['folder'], paths: ['C:\\Users\\Demo\\Projects\\SubFolder'], first: 'SubFolder', firstIsDir: true, folder: 'C:\\Users\\Demo\\Projects', dName: 'Projects', ctx: '' },
+    mixed: { count: 2, fileCount: 1, folderCount: 1, extensions: ['pdf', 'folder'], paths: ['C:\\Users\\Demo\\Projects\\Report.pdf', 'C:\\Users\\Demo\\Projects\\Assets'], first: 'Report.pdf', firstIsDir: false, folder: 'C:\\Users\\Demo\\Projects', dName: 'Projects', ctx: '' },
+    recycle: { count: 2, fileCount: 2, folderCount: 0, extensions: ['txt', 'zip'], paths: ['C:\\$Recycle.Bin\\Old.txt'], first: 'Old.txt', firstIsDir: false, folder: '', dName: 'Recycle Bin', ctx: 'recycle' }
+  };
+
+  let state = null;
+  let meta = {};
+  let dirty = false;
+  let selectedIdx = -1;
+  let collapsedIds = new Set();
+  let installedExts = null;
+  let openFlyoutEl = null;
+  let openFlyoutIdx = -1;
+  let dragIndex = -1;
+  let toastTimer = null;
+  let pingFailures = 0;
+  let disconnected = false;
+
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  }
+
+  function showToast(msg, kind = 'ok') {
+    const t = $('toast');
+    $('toastIco').innerHTML = kind === 'err' ? '&#xEA39;' : (kind === 'warn' ? '&#xE7BA;' : '&#xE73E;');
+    $('toastMsg').textContent = msg;
+    t.className = 'toast show ' + kind;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), kind === 'err' ? 5000 : 3200);
+  }
+  $('toastClose').onclick = () => $('toast').classList.remove('show');
+
+  function setDirty(v) {
+    dirty = v;
+    const btn = $('btnSave');
+    btn.disabled = !dirty || disconnected;
+    btn.classList.toggle('primary', dirty && !disconnected);
+    $('saveLabel').textContent = dirty ? 'Save & Apply' : 'Saved';
+  }
+
+  function setDisconnected(isDown) {
+    disconnected = isDown;
+    $('connBanner').classList.toggle('show', isDown);
+    if (isDown) $('statusSubtitle').textContent = 'Disconnected from File Explorer';
+    else if (state) updateSubtitle();
+    setDirty(dirty);
+  }
+
+  async function api(path, opts = {}) {
+    const headers = Object.assign({ 'X-Auth-Token': TOKEN }, opts.headers || {});
+    const res = await fetch(path, Object.assign({}, opts, { headers }));
+    let data = null;
+    if (res.status !== 204) {
+      const ct = res.headers.get('content-type') || '';
+      data = ct.includes('application/json') ? await res.json() : await res.text();
+    }
+    if (!res.ok) {
+      const msg = (data && typeof data === 'object' && data.error) ? data.error : ('HTTP ' + res.status);
+      throw new Error(msg);
+    }
+    return data;
+  }
+
+  function isShellClsid(cmd) {
+    const s = (cmd || '').trim().toLowerCase();
+    return s.startsWith('shell:clsid:') || s.startsWith('clsid:');
+  }
+  function isInternalCmd(cmd) {
+    const s = (cmd || '').trim().toLowerCase();
+    return s.startsWith('internal:') || s.startsWith('int:');
+  }
+  function extractHexGlyph(s) {
+    let t = (s || '').trim();
+    if (!t) return '';
+    if (/^&#x[0-9a-fA-F]{1,4};$/i.test(t)) t = t.slice(3, -1);
+    else if (/^(\\u|u\+|0x)[0-9a-fA-F]{1,4}$/i.test(t)) t = t.slice(2);
+    else if (/^u[0-9a-fA-F]{4}$/i.test(t)) t = t.slice(1);
+    return /^[0-9a-fA-F]{1,4}$/.test(t) ? t : '';
+  }
+  function looksLikeIconPath(raw) {
+    const s = (raw || '').trim();
+    if (!s || extractHexGlyph(s)) return false;
+    if (s[0] === '@' || /[\\/:]/.test(s)) return true;
+    const base = s.toLowerCase().replace(/,-?\d+$/, '');
+    return /\.(exe|dll|ico|png|jpg|jpeg|bmp|svg)$/.test(base);
+  }
+  function resolveThemedIcon(raw) {
+    const s = (raw || '').trim();
+    const pipe = s.indexOf('|');
+    if (pipe < 0) return s.replace(/^"|"$/g, '').trim();
+    let light = s.slice(0, pipe).trim().replace(/^"|"$/g, '');
+    let dark = s.slice(pipe + 1).trim().replace(/^"|"$/g, '');
+    if (!light) light = dark;
+    if (!dark) dark = light;
+    return document.documentElement.dataset.theme === 'dark' ? dark : light;
+  }
+  function parseGlyphChar(s) {
+    const t = (s || '').trim();
+    if (!t) return '';
+    if (t.length === 1) return t;
+    const hex = extractHexGlyph(t);
+    return hex ? String.fromCharCode(parseInt(hex, 16)) : '';
+  }
+  function defaultGlyphFor(cmd) {
+    const c = (cmd || '').trim().toLowerCase().replace(/^int:/, 'internal:');
+    if (c === 'internal:settings' || c === 'internal:folderoptions') return '\uE713';
+    if (c === 'internal:openwith') return '\uE7AC';
+    if (c === 'internal:togglepreview') return '\uE8A1';
+    if (c === 'internal:toggledetails') return '\uE9F9';
+    if (isShellClsid(c)) return '\uE7B8';
+    return '\uE783';
+  }
+  function renderIconHtml(item, fallback = true) {
+    if (item.hideIcon) return '';
+    const eff = resolveThemedIcon(item.iconGlyph);
+    const isPath = eff && looksLikeIconPath(eff);
+    const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+    if (isPath || (!eff && item.command && !isShellClsid(item.command) && !isInternalCmd(item.command))) {
+      const q = `icon=${encodeURIComponent(item.iconGlyph || '')}&cmd=${encodeURIComponent(item.command || '')}&theme=${theme}&token=${encodeURIComponent(TOKEN)}`;
+      const fb = fallback ? esc(defaultGlyphFor(item.command)) : '';
+      return `<img src="/api/icon?${q}" alt="" onerror="this.outerHTML='${fb ? `<span class=fluent>${fb}</span>` : ''}'">`;
+    }
+    const g = !isPath ? parseGlyphChar(eff) : '';
+    if (g) return `<span class="fluent">${esc(g)}</span>`;
+    return fallback ? `<span class="fluent">${esc(defaultGlyphFor(item.command))}</span>` : '';
+  }
+
+  function extractBaseName(p, isDir) {
+    if (!p) return '';
+    const clean = p.replace(/[\\/]+$/, '');
+    const name = clean.split(/[\\/]/).pop() || clean;
+    if (isDir) return name;
+    const dot = name.lastIndexOf('.');
+    return dot > 0 ? name.slice(0, dot) : name;
+  }
+  function resolvePreviewLabel(raw, sim) {
+    if (!raw || !raw.includes('%')) return raw || '';
+    let s = raw.replace(/%%/g, '\x01');
+    const base = extractBaseName(sim.first, sim.firstIsDir);
+    const ext = (!sim.firstIsDir && sim.first.includes('.')) ? sim.first.slice(sim.first.lastIndexOf('.')) : '';
+    const map = {
+      '%count%': String(sim.count), '%c%': String(sim.count),
+      '%basename%': base, '%file_name%': base, '%base%': base,
+      '%name%': sim.first, '%n%': sim.first, '%1%': sim.first,
+      '%ext%': ext, '%d_name%': sim.dName,
+      '%item_dir%': sim.folder, '%path%': sim.folder, '%dir%': sim.folder, '%d%': sim.folder
+    };
+    for (const [k, v] of Object.entries(map)) s = s.split(k).join(v);
+    s = s.replace(/%1(?![A-Za-z0-9_])/g, sim.first);
+    return s.replace(/\x01/g, '%');
+  }
+  function clampText(s, max) { return s.length > max ? s.slice(0, max - 3) + '...' : s; }
+
+  function splitFilterTokens(raw) {
+    const out = [];
+    const s = String(raw || '');
+    let start = 0, depth = 0;
+    for (let i = 0; i <= s.length; i++) {
+      if (i < s.length) {
+        if (s[i] === '(') depth++;
+        else if (s[i] === ')' && depth > 0) depth--;
+      }
+      if (i === s.length || (depth === 0 && (s[i] === ',' || s[i] === ';'))) {
+        const tok = s.slice(start, i).trim();
+        start = i + 1;
+        if (tok) out.push(tok);
+      }
+    }
+    return out;
+  }
+  function normFilterTok(t) { return String(t || '').trim().toLowerCase().replace(/\s+/g, ' '); }
+
+  function matchesFilter(pattern, sim) {
+    const filter = (pattern || '').trim().replace(/^"|"$/g, '');
+    if (!filter || filter === '*') return true;
+    if (/(?:^|[,;+|/\s()])(hide|hidden)(?:$|[,;+|/\s()])/i.test(filter)) return false;
+
+    const normNeg = raw => {
+      let t = raw.replace(/^[-~]/, '').trim().replace(/^\./, '').toLowerCase();
+      if (['dir', 'directory', 'folders'].includes(t)) return 'folder';
+      if (t === 'files') return 'file';
+      return t;
+    };
+    const matchExcl = neg => sim.count > 0 && sim.extensions.some(e =>
+      e === 'folder' ? neg === 'folder' : (neg === 'file' || e === neg)
+    );
+
+    const orBranches = [], negs = [];
+    for (const tok of splitFilterTokens(filter)) {
+      if (/^[-~]/.test(tok) && !tok.includes('+')) negs.push(normNeg(tok));
+      else orBranches.push(tok);
+    }
+    if (negs.some(matchExcl)) return false;
+    if (!orBranches.length) return sim.count > 0;
+
+    const evalAtom = raw => {
+      let t = raw.trim().replace(/^"|"$/g, '').toLowerCase();
+      if (t === 'hide' || t === 'hidden') return false;
+      if (/^[-~]/.test(t)) return !matchExcl(normNeg(t));
+      if (/^only[\s:=(]/.test(t)) {
+        if (sim.count === 0 || sim.folderCount > 0 || sim.extensions.length !== sim.count) return false;
+        const inner = t.startsWith('only(') ? t.slice(5, t.indexOf(')') > 0 ? t.indexOf(')') : t.length) : t.slice(4).replace(/^[:=]/, '');
+        const allowed = inner.split(/[,;|/\s]+/).map(x => x.replace(/^\./, '').trim()).filter(Boolean);
+        return allowed.length > 0 && sim.extensions.every(e => allowed.includes(e));
+      }
+      t = t.replace(/^\./, '');
+      if (['none', 'empty', 'nothing', 'unselected'].includes(t)) return sim.count === 0;
+      if (sim.count === 0) return false;
+      if (['*', 'any', 'selected'].includes(t)) return true;
+      if (t === 'files' || t === 'file') return sim.fileCount > 0 && sim.folderCount === 0;
+      if (['folders', 'folder', 'dir', 'directory'].includes(t)) return sim.folderCount > 0 && sim.fileCount === 0;
+      if (t === 'mixed' || t === 'mixed_selection') return sim.fileCount > 0 && sim.folderCount > 0;
+      if (t === 'single') return sim.count === 1;
+      if (t === 'multi' || t === 'multiple') return sim.count >= 2;
+      if (t === 'single_file' || t === 'single_files') return sim.fileCount === 1 && sim.folderCount === 0;
+      if (t === 'multi_file' || t === 'multi_files') return sim.fileCount >= 2 && sim.folderCount === 0;
+      if (t === 'single_folder' || t === 'single_folders') return sim.folderCount === 1 && sim.fileCount === 0;
+      if (t === 'multi_folder' || t === 'multi_folders') return sim.folderCount >= 2 && sim.fileCount === 0;
+      return sim.extensions.some(e => e !== 'folder' && e === t);
+    };
+
+    return orBranches.some(br => {
+      const parts = [];
+      let s = 0, d = 0;
+      for (let i = 0; i <= br.length; i++) {
+        if (i < br.length) { if (br[i] === '(') d++; else if (br[i] === ')' && d > 0) d--; }
+        if (i === br.length || (d === 0 && br[i] === '+')) {
+          const p = br.slice(s, i).trim(); s = i + 1; if (p) parts.push(p);
+        }
+      }
+      return parts.every(evalAtom);
+    });
+  }
+
+  function getChildrenIndices(parentId) {
+    const key = (parentId || '').trim().toLowerCase();
+    return state.items
+      .map((item, idx) => ({ item, idx }))
+      .filter(x => (x.item.parent || '').trim().toLowerCase() === key)
+      .sort((a, b) => (Number(a.item.order) || 0) - (Number(b.item.order) || 0) || a.idx - b.idx)
+      .map(x => x.idx);
+  }
+  function isDropdown(idx) {
+    const it = state.items[idx];
+    return isShellClsid(it.command) || (it.type === 'menu' && getChildrenIndices(it.id).length > 0);
+  }
+  function isDescendant(candidateParentId, itemId) {
+    const target = (itemId || '').toLowerCase();
+    let cur = (candidateParentId || '').toLowerCase();
+    const seen = new Set();
+    while (cur && !seen.has(cur)) {
+      if (cur === target) return true;
+      seen.add(cur);
+      const found = state.items.find(x => (x.id || '').toLowerCase() === cur);
+      cur = found ? (found.parent || '').toLowerCase() : '';
+    }
+    return false;
+  }
+)DECB_UI_JS1") + std::string(R"DECB_UI_JS2(
+  // ---- Custom Fluent Context Menu & Browser Menu Blocking ----
+  function closeCtxMenu() {
+    const m = $('ctxMenu');
+    m.classList.remove('open');
+    m.innerHTML = '';
+  }
+
+  function openItemContextMenu(x, y, idx) {
+    closePreviewFlyout();
+    const it = state.items[idx];
+    if (!it) return;
+    const isMenuContainer = it.type === 'menu' || isShellClsid(it.command);
+    const sibs = getChildrenIndices(it.parent);
+    const pos = sibs.indexOf(idx);
+
+    const actions = [
+      { ico: 'E70F', label: 'Edit Item', fn: () => { switchTab('toolbar'); selectItem(idx); } },
+      ...(isMenuContainer ? [{ ico: 'E710', label: 'Add Child Button', fn: () => { addNewItem('button', it.id); switchTab('toolbar'); } }] : []),
+      { sep: true },
+      { ico: 'E70E', label: 'Move Up', disabled: pos <= 0, fn: () => nudgeSibling(idx, -1) },
+      { ico: 'E70D', label: 'Move Down', disabled: pos < 0 || pos >= sibs.length - 1, fn: () => nudgeSibling(idx, 1) },
+      { ico: 'E8C8', label: 'Duplicate', fn: () => duplicateItem(idx) },
+      { sep: true },
+      { ico: 'E74D', label: 'Delete', danger: true, fn: () => deleteItem(idx) }
+    ];
+
+    const m = $('ctxMenu');
+    m.innerHTML = '';
+    for (const a of actions) {
+      if (a.sep) { m.insertAdjacentHTML('beforeend', '<div class="fly-sep"></div>'); continue; }
+      const b = document.createElement('button');
+      b.className = 'fly-item' + (a.danger ? ' danger' : '') + (a.disabled ? ' disabled' : '');
+      b.innerHTML = `<span class="fluent">&#x${a.ico};</span><span>${esc(a.label)}</span>`;
+      b.onclick = () => { closeCtxMenu(); a.fn(); };
+      m.appendChild(b);
+    }
+
+    m.classList.add('open');
+    const mw = m.offsetWidth, mh = m.offsetHeight;
+    m.style.left = Math.max(8, Math.min(x, window.innerWidth - mw - 10)) + 'px';
+    m.style.top = Math.max(8, Math.min(y, window.innerHeight - mh - 10)) + 'px';
+  }
+
+  // Keep text selection highlighted in inputs while clicking custom menu items
+  $('ctxMenu').addEventListener('mousedown', e => e.preventDefault());
+
+  async function readHostClipboard() {
+    try {
+      const res = await api('/api/clipboard');
+      if (res && res.ok) return String(res.text || '');
+    } catch {}
+    try { return await navigator.clipboard.readText(); } catch { return ''; }
+  }
+
+  async function writeHostClipboard(text) {
+    try {
+      const res = await api('/api/clipboard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: String(text ?? '') })
+      });
+      if (res && res.ok) return true;
+    } catch {}
+    try { await navigator.clipboard.writeText(String(text ?? '')); return true; } catch { return false; }
+  }
+
+  function showCustomMenu(x, y, actions) {
+    closePreviewFlyout();
+    const m = $('ctxMenu');
+    m.innerHTML = '';
+    for (const a of actions) {
+      if (a.sep) { m.insertAdjacentHTML('beforeend', '<div class="fly-sep"></div>'); continue; }
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'fly-item' + (a.danger ? ' danger' : '') + (a.disabled ? ' disabled' : '');
+      b.innerHTML = `<span class="fluent">&#x${a.ico};</span><span>${esc(a.label)}</span>${a.key ? `<span class="fly-shortcut">${esc(a.key)}</span>` : ''}`;
+      b.onclick = () => { closeCtxMenu(); a.fn(); };
+      m.appendChild(b);
+    }
+    m.classList.add('open');
+    const mw = m.offsetWidth, mh = m.offsetHeight;
+    m.style.left = Math.max(8, Math.min(x, window.innerWidth - mw - 10)) + 'px';
+    m.style.top = Math.max(8, Math.min(y, window.innerHeight - mh - 10)) + 'px';
+  }
+
+  function openTextContextMenu(x, y, el) {
+    const isNumber = (el.tagName === 'INPUT' && el.type === 'number');
+    const readOnly = !!(el.readOnly || el.disabled);
+    const val = el.value || '';
+    const start = isNumber ? 0 : (el.selectionStart ?? 0);
+    const end = isNumber ? val.length : (el.selectionEnd ?? 0);
+    const selectedText = isNumber ? String(window.getSelection() || '') : val.slice(start, end);
+    const hasSel = selectedText.length > 0;
+
+    const triggerUpdate = () => {
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const replaceRange = (text, s, e) => {
+      el.focus();
+      if (isNumber) {
+        el.value = text.trim();
+        triggerUpdate();
+        return;
+      }
+      el.setSelectionRange(s, e);
+      const before = el.value;
+      const inserted = text.length > 0
+        ? document.execCommand('insertText', false, text)
+        : document.execCommand('delete');
+      if (!inserted && el.value === before) {
+        el.setRangeText(text, s, e, 'end');
+      }
+      triggerUpdate();
+    };
+
+    showCustomMenu(x, y, [
+      { ico: 'E8C6', label: 'Cut', key: 'Ctrl+X', disabled: readOnly || !hasSel, fn: async () => {
+        await writeHostClipboard(selectedText);
+        if (isNumber) { el.value = ''; triggerUpdate(); }
+        else replaceRange('', start, end);
+      }},
+      { ico: 'E8C8', label: 'Copy', key: 'Ctrl+C', disabled: !hasSel, fn: async () => {
+        await writeHostClipboard(selectedText);
+      }},
+      { ico: 'E77F', label: 'Paste', key: 'Ctrl+V', disabled: readOnly, fn: async () => {
+        const clip = await readHostClipboard();
+        if (clip) replaceRange(clip, start, end);
+      }},
+      { sep: true },
+      { ico: 'E8B3', label: 'Select All', key: 'Ctrl+A', disabled: !val.length, fn: () => {
+        el.focus();
+        el.select();
+      }},
+      { ico: 'E74D', label: 'Clear', danger: true, disabled: readOnly || !val.length, fn: () => {
+        replaceRange('', 0, val.length);
+      }}
+    ]);
+  }
+
+  // Block Edge/Chrome's native context menu everywhere and show custom Fluent menus instead
+  document.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    const target = e.target;
+    if (target && (target.tagName === 'TEXTAREA' ||
+        (target.tagName === 'INPUT' && !['checkbox', 'radio', 'range', 'file', 'button', 'submit'].includes(target.type)))) {
+      openTextContextMenu(e.clientX, e.clientY, target);
+      return;
+    }
+
+    const row = target.closest('[data-item-idx]');
+    if (row) {
+      const idx = parseInt(row.dataset.itemIdx, 10);
+      if (Number.isFinite(idx) && state && state.items[idx]) {
+        openItemContextMenu(e.clientX, e.clientY, idx);
+        return;
+      }
+    }
+
+    const pageSel = String(window.getSelection() || '');
+    if (pageSel) {
+      showCustomMenu(e.clientX, e.clientY, [
+        { ico: 'E8C8', label: 'Copy', key: 'Ctrl+C', fn: () => writeHostClipboard(pageSel) }
+      ]);
+      return;
+    }
+
+    closeCtxMenu();
+  });
+
+  // ---- Live Command Bar Preview & Anchored Flyout ----
+  function closePreviewFlyout() {
+    if (openFlyoutEl) { openFlyoutEl.remove(); openFlyoutEl = null; openFlyoutIdx = -1; }
+  }
+  document.addEventListener('click', e => {
+    if (openFlyoutEl && !openFlyoutEl.contains(e.target) && !e.target.closest('.cmd-btn')) closePreviewFlyout();
+    if ($('ctxMenu').classList.contains('open') && !$('ctxMenu').contains(e.target)) closeCtxMenu();
+  });
+
+  function openPreviewFlyout(anchor, rootIdx, sim) {
+    closePreviewFlyout();
+    closeCtxMenu();
+    if (!anchor || !anchor.isConnected) return;
+    const root = state.items[rootIdx];
+    const fly = document.createElement('div');
+    fly.className = 'preview-flyout';
+    let count = 0;
+
+    if (isShellClsid(root.command)) {
+      fly.insertAdjacentHTML('beforeend',
+        `<div class="fly-item disabled"><span class="fluent">&#xE7B8;</span><span>Native Shell Extension Menu</span><span class="fly-badge">CLSID</span></div>`);
+      count++;
+    }
+
+    const children = getChildrenIndices(root.id);
+    let pendingSep = count > 0 && children.length > 0;
+    for (const cIdx of children) {
+      const c = state.items[cIdx];
+      const ok = matchesFilter(c.matchExtensions, sim);
+      if (!ok && !state.disabledInsteadOfHidden) continue;
+      if (c.separatorBefore && count > 0) pendingSep = true;
+      if (pendingSep && count > 0) {
+        fly.insertAdjacentHTML('beforeend', '<div class="fly-sep"></div>');
+        pendingSep = false;
+      }
+      const lbl = clampText(resolvePreviewLabel(c.labelText || c.id, sim), 44);
+      const btn = document.createElement('button');
+      btn.className = 'fly-item' + (ok ? '' : ' disabled');
+      btn.innerHTML = `${renderIconHtml(c, false)}<span>${esc(lbl)}</span>${isDropdown(cIdx) ? '<span class="fluent" style="margin-left:auto;font-size:11px">&#xE76C;</span>' : ''}`;
+      btn.onclick = () => { closePreviewFlyout(); selectItem(cIdx); switchTab('toolbar'); };
+      fly.appendChild(btn);
+      count++;
+      if (c.separatorAfter) pendingSep = true;
+    }
+
+    if (count === 0) {
+      fly.innerHTML = '<div class="fly-item disabled"><span>No actions available</span></div>';
+    }
+
+    document.body.appendChild(fly);
+    const rect = anchor.getBoundingClientRect();
+    const flyW = fly.offsetWidth;
+    const flyH = fly.offsetHeight;
+    const left = Math.max(8, Math.min(rect.left, window.innerWidth - flyW - 10));
+    const top = (rect.bottom + 4 + flyH > window.innerHeight && rect.top - flyH - 4 > 8)
+      ? (rect.top - flyH - 4) : (rect.bottom + 4);
+    fly.style.left = left + 'px';
+    fly.style.top = top + 'px';
+    openFlyoutEl = fly;
+    openFlyoutIdx = rootIdx;
+  }
+
+  function renderPreview() {
+    closePreviewFlyout();
+    const bar = $('previewBar');
+    const sim = SIM_PRESETS[$('simSelect').value] || SIM_PRESETS.none;
+    const hide = state.hideDefaultButtons || {};
+    const lbls = state.systemButtonLabels || {};
+
+    const leftGroup = document.createElement('div');
+    leftGroup.className = 'cmdbar-group';
+    const rightGroup = document.createElement('div');
+    rightGroup.className = 'cmdbar-group';
+
+    const appendBuiltin = (def, target) => {
+      if (hide[def.key]) return false;
+      if (def.hideInRecycle && sim.ctx === 'recycle') return false;
+      if (def.ctx && def.ctx !== sim.ctx) return false;
+      const custom = (lbls[def.key] || '').trim();
+      const text = custom || def.defaultLabel;
+      const btn = document.createElement('button');
+      btn.className = 'cmd-btn';
+      btn.title = def.name + ' (Built-in)';
+      btn.innerHTML = `<span class="fluent">&#x${def.glyph};</span>${text ? `<span>${esc(text)}</span>` : ''}`;
+      btn.onclick = () => switchTab('builtin');
+      target.appendChild(btn);
+      return true;
+    };
+    const appendSep = (target, cls = '') => {
+      const s = document.createElement('div');
+      s.className = 'cmd-sep' + (cls ? ' ' + cls : '');
+      target.appendChild(s);
+    };
+
+    // Match Windows 11 Explorer order: New | Cut..Delete | Sort, View | Contextual (Img/Arch/Recycle) | ...
+    const newShown = appendBuiltin(BUILTIN_DEFS[0], leftGroup);
+    if (newShown && !hide.separatorAfterNew) appendSep(leftGroup);
+
+    let editCount = 0;
+    for (let i = 1; i <= 6; i++) if (appendBuiltin(BUILTIN_DEFS[i], leftGroup)) editCount++;
+    if (editCount > 0 && !hide.separatorAfterDelete) appendSep(leftGroup);
+
+    let viewCount = 0;
+    for (let i = 7; i <= 8; i++) if (appendBuiltin(BUILTIN_DEFS[i], leftGroup)) viewCount++;
+
+    // Contextual buttons (Set as background, Rotate, Extract all, Empty Bin, Restore All, Restore Selected)
+    const ctxBtns = [];
+    for (let i = 9; i <= 15; i++) {
+      const def = BUILTIN_DEFS[i];
+      if (!hide[def.key] && (!def.ctx || def.ctx === sim.ctx)) ctxBtns.push(def);
+    }
+
+    if (viewCount > 0 && (ctxBtns.length > 0 || !hide.separatorAfterView)) {
+      if (ctxBtns.length > 0) appendSep(leftGroup);
+    }
+    for (const def of ctxBtns) appendBuiltin(def, leftGroup);
+
+    if ((ctxBtns.length > 0 || viewCount > 0) && !hide.separatorAfterView) {
+      appendSep(leftGroup);
+    }
+
+    if (!hide.moreOptions) {
+      const m = document.createElement('button');
+      m.className = 'cmd-btn'; m.title = 'See more (Built-in)';
+      m.innerHTML = '<span class="fluent">&#xE712;</span>';
+      m.onclick = () => switchTab('builtin');
+      leftGroup.appendChild(m);
+    }
+
+    const customTarget = state.placeOnSecondaryBar ? rightGroup : leftGroup;
+    const roots = getChildrenIndices('');
+    let prevCustomSep = false;
+    let addedCustom = 0;
+
+    for (const idx of roots) {
+      const it = state.items[idx];
+      const ok = matchesFilter(it.matchExtensions, sim);
+      if (!ok && !state.disabledInsteadOfHidden) continue;
+
+      if (it.separatorBefore && (addedCustom > 0 || customTarget.children.length > 0) && !prevCustomSep) {
+        appendSep(customTarget, 'custom-sep');
+        prevCustomSep = true;
+      }
+
+      const btn = document.createElement('button');
+      btn.dataset.previewIdx = String(idx);
+      btn.dataset.itemIdx = String(idx);
+      btn.className = 'cmd-btn custom' + (idx === selectedIdx ? ' selected-btn' : '') + (ok ? '' : ' disabled-btn');
+      const fullLbl = resolvePreviewLabel(it.labelText || it.id, sim);
+      const shortLbl = clampText(fullLbl, 24);
+      const dd = isDropdown(idx);
+      btn.title = fullLbl + (it.command ? ' — ' + it.command : '');
+      btn.innerHTML = `${renderIconHtml(it, true)}${it.showLabel && shortLbl ? `<span>${esc(shortLbl)}</span>` : ''}${dd ? '<span class="cmd-caret">&#x25BE;</span>' : ''}`;
+      btn.onclick = ev => {
+        ev.stopPropagation();
+        const wasOpenHere = (openFlyoutIdx === idx);
+        selectItem(idx);
+        if (dd && ok && !wasOpenHere) {
+          const liveBtn = $('previewBar').querySelector(`[data-preview-idx="${idx}"]`);
+          if (liveBtn) openPreviewFlyout(liveBtn, idx, sim);
+        }
+      };
+      customTarget.appendChild(btn);
+      addedCustom++;
+      prevCustomSep = false;
+
+      if (it.separatorAfter) {
+        appendSep(customTarget, 'custom-sep');
+        prevCustomSep = true;
+      }
+    }
+
+    if (prevCustomSep && customTarget.lastElementChild?.classList.contains('custom-sep')) {
+      customTarget.lastElementChild.remove();
+    }
+
+    if (state.showSettingsButton) {
+      const gear = document.createElement('button');
+      gear.className = 'cmd-btn custom';
+      gear.title = 'Command Bar Settings (Quick Access Gear)';
+      gear.innerHTML = '<span class="fluent">&#xE713;</span>';
+      gear.onclick = () => switchTab('layout');
+      customTarget.appendChild(gear);
+    }
+
+    appendBuiltin(BUILTIN_DEFS[16], rightGroup);
+
+    bar.innerHTML = '';
+    bar.appendChild(leftGroup);
+    bar.appendChild(rightGroup);
+  }
+
+  // ---- Tree List, Animated Collapse & Drag-to-Reorder ----
+  function reorderSibling(fromIdx, toIdx) {
+    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0) return;
+    const pFrom = (state.items[fromIdx].parent || '').trim().toLowerCase();
+    const pTo = (state.items[toIdx].parent || '').trim().toLowerCase();
+    if (pFrom !== pTo) {
+      showToast('Use Parent Menu in the editor to move items across menus', 'warn');
+      return;
+    }
+    const sibs = getChildrenIndices(state.items[fromIdx].parent);
+    const oldPos = sibs.indexOf(fromIdx);
+    const newPos = sibs.indexOf(toIdx);
+    if (oldPos < 0 || newPos < 0) return;
+    sibs.splice(oldPos, 1);
+    sibs.splice(newPos, 0, fromIdx);
+    sibs.forEach((idx, i) => { state.items[idx].order = i + 1; });
+    setDirty(true);
+    renderAll();
+  }
+
+  function nudgeSibling(idx, delta) {
+    const sibs = getChildrenIndices(state.items[idx].parent);
+    const pos = sibs.indexOf(idx);
+    const target = pos + delta;
+    if (pos < 0 || target < 0 || target >= sibs.length) return;
+    reorderSibling(idx, sibs[target]);
+  }
+
+  function duplicateItem(idx) {
+    const it = state.items[idx];
+    if (!it) return;
+    const copy = JSON.parse(JSON.stringify(it));
+    let n = 1, cand = it.id + '_copy';
+    while (state.items.some(x => x.id.toLowerCase() === cand.toLowerCase())) cand = it.id + '_copy_' + (++n);
+    copy.id = cand;
+    copy.order = (Number(it.order) || 0) + 0.5;
+    state.items.push(copy);
+    selectedIdx = state.items.length - 1;
+    setDirty(true);
+    renderAll();
+    showToast('Item duplicated');
+  }
+
+  function deleteItem(idx) {
+    const it = state.items[idx];
+    if (!it) return;
+    const removedId = (it.id || '').toLowerCase();
+    state.items.splice(idx, 1);
+    state.items.forEach(x => { if ((x.parent || '').toLowerCase() === removedId) x.parent = ''; });
+    if (selectedIdx === idx) selectedIdx = Math.min(idx, state.items.length - 1);
+    else if (selectedIdx > idx) selectedIdx--;
+    setDirty(true);
+    renderAll();
+    showToast('Item deleted');
+  }
+
+  function renderTree() {
+    $('navItemCount').textContent = state.items.length;
+    const list = $('treeList');
+    const q = ($('itemSearch').value || '').trim().toLowerCase();
+    const isNarrow = window.innerWidth <= 960;
+    const dock = $('editorDock');
+
+    // Park EDITOR_CARD safely in #editorDock before rebuilding list so it is never lost from DOM
+    if (EDITOR_CARD.parentElement !== dock) dock.appendChild(EDITOR_CARD);
+
+    list.innerHTML = '';
+    const visited = new Set();
+
+    const itemSelfMatches = idx => {
+      if (!q) return true;
+      const it = state.items[idx];
+      return (it.id + ' ' + it.labelText + ' ' + it.command + ' ' + it.matchExtensions).toLowerCase().includes(q);
+    };
+    const matchesSearch = idx => {
+      if (itemSelfMatches(idx)) return true;
+      return getChildrenIndices(state.items[idx].id).some(matchesSearch);
+    };
+
+    const buildNode = (idx, depth, isOrphan = false, parentMatched = false) => {
+      if (visited.has(idx) || depth > 8) return null;
+      const selfOk = itemSelfMatches(idx);
+      if (!parentMatched && !selfOk && !matchesSearch(idx)) return null;
+      visited.add(idx);
+      const it = state.items[idx];
+      const children = getChildrenIndices(it.id);
+      const hasKids = children.length > 0;
+      const idKey = (it.id || '').toLowerCase();
+      const isCollapsed = collapsedIds.has(idKey) && !q;
+
+      const wrap = document.createElement('div');
+      wrap.className = 'tree-row-wrap';
+
+      const row = document.createElement('div');
+      row.dataset.itemIdx = String(idx);
+      row.className = 'tree-row' + (idx === selectedIdx ? ' selected' : '');
+      row.style.paddingLeft = (8 + depth * 18) + 'px';
+      row.draggable = true;
+
+      row.ondragstart = e => {
+        dragIndex = idx;
+        row.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', String(idx));
+      };
+      row.ondragend = () => { dragIndex = -1; row.classList.remove('dragging'); };
+      row.ondragover = e => {
+        if (dragIndex < 0 || dragIndex === idx) return;
+        if ((state.items[dragIndex].parent || '').toLowerCase() === (it.parent || '').toLowerCase()) {
+          e.preventDefault();
+          row.classList.add('drag-over');
+        }
+      };
+      row.ondragleave = () => row.classList.remove('drag-over');
+      row.ondrop = e => {
+        e.preventDefault();
+        row.classList.remove('drag-over');
+        if (dragIndex >= 0 && dragIndex !== idx) reorderSibling(dragIndex, idx);
+      };
+
+      const chevHtml = hasKids
+        ? `<button class="chev-btn${isCollapsed ? ' collapsed' : ''}" data-chev="${esc(idKey)}" title="Expand / collapse"><span class="fluent" style="font-size:11px">&#xE70D;</span></button>`
+        : '<span class="chev-spacer"></span>';
+
+      const tags = [];
+      if (isOrphan) tags.push('<span class="tag warn">Orphan</span>');
+      if (isShellClsid(it.command)) tags.push('<span class="tag accent">Shell</span>');
+      else if (it.type === 'menu') tags.push(`<span class="tag accent">Menu (${children.length})</span>`);
+      if (/^(silent|hidden):/i.test(it.command || '')) tags.push('<span class="tag">Silent</span>');
+      if ((it.matchExtensions || '').trim()) tags.push('<span class="tag">Filter</span>');
+
+      row.innerHTML = `
+        <span class="drag-handle fluent" title="Drag to reorder">&#xE784;</span>
+        ${chevHtml}
+        <span class="row-ico">${renderIconHtml(it, true)}</span>
+        <div class="row-main">
+          <div class="row-title">${esc(it.labelText || it.id)}</div>
+          <div class="row-sub">${esc(it.id)}${it.command ? ' • ' + esc(it.command) : ''}</div>
+        </div>
+        <div class="row-tags">${tags.join('')}</div>
+        <div class="row-order-btns">
+          <button class="btn sm icon-only" data-up="${idx}" title="Move up"><span class="fluent" style="font-size:11px">&#xE70E;</span></button>
+          <button class="btn sm icon-only" data-dn="${idx}" title="Move down"><span class="fluent" style="font-size:11px">&#xE70D;</span></button>
+        </div>`;
+
+      let kidsWrap = null;
+      if (hasKids) {
+        kidsWrap = document.createElement('div');
+        kidsWrap.className = 'tree-children' + (isCollapsed ? ' collapsed' : '');
+        const inner = document.createElement('div');
+        inner.className = 'tree-children-inner';
+        for (const cIdx of children) {
+          const childNode = buildNode(cIdx, depth + 1, false, parentMatched || selfOk);
+          if (childNode) inner.appendChild(childNode);
+        }
+        kidsWrap.appendChild(inner);
+      }
+
+      row.onclick = e => {
+        const ch = e.target.closest('[data-chev]');
+        if (ch && kidsWrap) {
+          e.stopPropagation();
+          const nowCollapsed = !collapsedIds.has(idKey);
+          if (nowCollapsed) collapsedIds.add(idKey); else collapsedIds.delete(idKey);
+          ch.classList.toggle('collapsed', nowCollapsed);
+          kidsWrap.classList.toggle('collapsed', nowCollapsed);
+          return;
+        }
+        const up = e.target.closest('[data-up]');
+        if (up) { e.stopPropagation(); nudgeSibling(idx, -1); return; }
+        const dn = e.target.closest('[data-dn]');
+        if (dn) { e.stopPropagation(); nudgeSibling(idx, 1); return; }
+        selectItem(isNarrow && selectedIdx === idx ? -1 : idx);
+      };
+
+      wrap.appendChild(row);
+      if (isNarrow && idx === selectedIdx) {
+        const slot = document.createElement('div');
+        slot.className = 'inline-editor-slot';
+        slot.appendChild(EDITOR_CARD);
+        wrap.appendChild(slot);
+      }
+      if (kidsWrap) wrap.appendChild(kidsWrap);
+      return wrap;
+    };
+
+    getChildrenIndices('').forEach(idx => {
+      const node = buildNode(idx, 0, false, false);
+      if (node) list.appendChild(node);
+    });
+
+    // Only truly orphaned items (missing/cyclic parent) remain unvisited
+    state.items.forEach((_, idx) => {
+      if (!visited.has(idx) && matchesSearch(idx)) {
+        const node = buildNode(idx, 0, true, false);
+        if (node) list.appendChild(node);
+      }
+    });
+
+    if (list.children.length === 0) {
+      list.innerHTML = '<div class="empty-state">No toolbar items match. Click <b>+ Button</b> or <b>+ Menu</b> to add one.</div>';
+    }
+
+    renderEditor(false);
+  }
+
+  function selectItem(idx) {
+    const changed = (selectedIdx !== idx);
+    selectedIdx = idx;
+    if (window.innerWidth <= 960) {
+      renderTree();
+      renderPreview();
+      if (selectedIdx >= 0) {
+        requestAnimationFrame(() => {
+          const r = $('treeList').querySelector(`[data-item-idx="${selectedIdx}"]`);
+          if (r) r.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        });
+      }
+      return;
+    }
+    // Update selection highlights in place on wide screens (keeps scroll & collapse animations smooth)
+    $('treeList').querySelectorAll('.tree-row').forEach(r => {
+      r.classList.toggle('selected', parseInt(r.dataset.itemIdx, 10) === selectedIdx);
+    });
+    $('previewBar').querySelectorAll('[data-preview-idx]').forEach(b => {
+      b.classList.toggle('selected-btn', parseInt(b.dataset.previewIdx, 10) === selectedIdx);
+    });
+    renderEditor(changed);
+  }
+)DECB_UI_JS2") + std::string(R"DECB_UI_JS3(
+  // ---- Responsive Item Editor ----
+  function renderEditor(animate = false) {
+    const card = EDITOR_CARD;
+    if (selectedIdx < 0 || selectedIdx >= state.items.length) {
+      card.style.display = window.innerWidth <= 960 ? 'none' : 'block';
+      card.innerHTML = '<div class="empty-state"><div class="fluent" style="font-size:28px;margin-bottom:8px">&#xE70F;</div><div>Select any button or dropdown menu to edit its properties.</div></div>';
+      return;
+    }
+    card.style.display = 'block';
+    if (animate) {
+      card.classList.remove('editor-anim');
+      void card.offsetWidth;
+      card.classList.add('editor-anim');
+    }
+
+    const it = state.items[selectedIdx];
+    const isSilent = /^(silent|hidden):/i.test(it.command || '');
+    const cleanCmd = (it.command || '').replace(/^(silent|hidden):/i, '');
+
+    const parentOptions = ['<option value="">(Top-level Command Bar)</option>'];
+    state.items.forEach((cand, cIdx) => {
+      if (cIdx === selectedIdx) return;
+      if (cand.type !== 'menu' && !isShellClsid(cand.command)) return;
+      if (isDescendant(cand.id, it.id)) return;
+      const sel = (it.parent || '').toLowerCase() === (cand.id || '').toLowerCase() ? ' selected' : '';
+      parentOptions.push(`<option value="${esc(cand.id)}"${sel}>${esc(cand.labelText || cand.id)} (${esc(cand.id)})</option>`);
+    });
+
+    card.innerHTML = `
+      <div class="panel-head">
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="row-ico">${renderIconHtml(it, true)}</span>
+          <span class="section-title">Edit: ${esc(it.labelText || it.id)}</span>
+        </div>
+        <div style="display:flex;gap:6px">
+          <button class="btn sm" id="edDup"><span class="fluent">&#xE8C8;</span>Duplicate</button>
+          <button class="btn sm danger" id="edDel"><span class="fluent">&#xE74D;</span>Delete</button>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="form-grid">
+          <div class="field">
+            <label>Item Type</label>
+            <select class="select" id="edType">
+              <option value="button"${it.type !== 'menu' ? ' selected' : ''}>Single Button</option>
+              <option value="menu"${it.type === 'menu' ? ' selected' : ''}>Dropdown Menu Container</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Item ID (Unique)</label>
+            <input class="input" id="edId" value="${esc(it.id)}">
+          </div>
+          <div class="field">
+            <label>Parent Menu</label>
+            <select class="select" id="edParent">${parentOptions.join('')}</select>
+          </div>
+          <div class="field">
+            <label>Order / Priority</label>
+            <input class="input" id="edOrder" type="number" step="any" value="${esc(it.order ?? 0)}">
+          </div>
+          <div class="field full">
+            <label>
+              <span>Command</span>
+              <label class="switch-inline" title="Prefix command with silent: to run CLI tools/scripts with zero console flash">
+                <span>Silent (no console)</span>
+                <span class="switch"><input type="checkbox" id="edSilent"${isSilent ? ' checked' : ''}><span class="slider"></span></span>
+              </label>
+            </label>
+            <div class="input-row">
+              <input class="input" id="edCmd" value="${esc(cleanCmd)}" placeholder="pwsh.exe, wt.exe, internal:OpenWith, or shell:clsid:{...}">
+              <button class="btn sm" id="edBrowseCmd">Browse...</button>
+            </div>
+            <div class="chips">
+              ${['internal:Settings','internal:OpenWith','internal:FolderOptions','internal:TogglePreview','internal:ToggleDetails']
+                .map(c => `<button type="button" class="chip" data-setcmd="${c}">${c}</button>`).join('')}
+            </div>
+          </div>
+          <div class="field full">
+            <label>Parameters</label>
+            <input class="input" id="edParams" value="${esc(it.parameters)}" placeholder='-NoProfile -File "C:\\script.ps1" %sel%'>
+            <div class="chips">
+              ${PARAM_TOKENS.map(t => `<button type="button" class="chip" data-ins="edParams" data-val="${esc(t)}">${esc(t)}</button>`).join('')}
+            </div>
+          </div>
+          <div class="field full">
+            <label><span>File Extension Filter (matchExtensions)</span><span class="hint">Click chips to toggle</span></label>
+            <input class="input" id="edFilter" value="${esc(it.matchExtensions)}" placeholder="Leave blank or * to always show (e.g. single_file, rar, zip, -exe)">
+            <div class="chips" id="filterChipsWrap">
+              ${FILTER_CHIPS.map(f => `<button type="button" class="chip" data-togglefilter="${esc(f)}">${esc(f)}</button>`).join('')}
+            </div>
+          </div>
+          <div class="field">
+            <label>Custom Label Text</label>
+            <input class="input" id="edLabel" value="${esc(it.labelText)}" placeholder="Supports %base%, %c%, %d_name%...">
+          </div>
+          <div class="field">
+            <label>Icon (Glyph hex, Path, or Light | Dark)</label>
+            <div class="input-row">
+              <input class="input" id="edIcon" value="${esc(it.iconGlyph)}" placeholder="E713, winrar.exe, or C:\\icon.png">
+              <button class="btn sm" id="edPickGlyph" title="Browse Fluent Icons"><span class="fluent">&#xE790;</span></button>
+              <button class="btn sm" id="edBrowseIcon" title="Browse icon file">...</button>
+            </div>
+          </div>
+          <div class="field full">
+            <div class="toggles-grid">
+              <div class="toggle-row" style="margin:0"><div class="toggle-title">Show Label</div><label class="switch"><input type="checkbox" id="edShowLabel"${it.showLabel ? ' checked' : ''}><span class="slider"></span></label></div>
+              <div class="toggle-row" style="margin:0"><div class="toggle-title">Hide Icon</div><label class="switch"><input type="checkbox" id="edHideIcon"${it.hideIcon ? ' checked' : ''}><span class="slider"></span></label></div>
+              <div class="toggle-row" style="margin:0"><div class="toggle-title">Separator Before</div><label class="switch"><input type="checkbox" id="edSepBefore"${it.separatorBefore ? ' checked' : ''}><span class="slider"></span></label></div>
+              <div class="toggle-row" style="margin:0"><div class="toggle-title">Separator After</div><label class="switch"><input type="checkbox" id="edSepAfter"${it.separatorAfter ? ' checked' : ''}><span class="slider"></span></label></div>
+            </div>
+          </div>
+        </div>
+      </div>`;
+
+    const syncFilterChips = () => {
+      const activeSet = new Set(splitFilterTokens($('edFilter').value).map(normFilterTok));
+      card.querySelectorAll('[data-togglefilter]').forEach(b => {
+        b.classList.toggle('active', activeSet.has(normFilterTok(b.dataset.togglefilter)));
+      });
+    };
+    syncFilterChips();
+
+    const syncCmd = () => {
+      const base = $('edCmd').value.trim().replace(/^(silent|hidden):/i, '');
+      it.command = ($('edSilent').checked && base && !isInternalCmd(base) && !isShellClsid(base))
+        ? ('silent:' + base) : base;
+      setDirty(true);
+      renderPreview();
+      renderTreeKeepFocus();
+    };
+
+    $('edType').onchange = () => { it.type = $('edType').value; setDirty(true); renderAll(); };
+    $('edId').oninput = () => {
+      const oldId = it.id;
+      const newId = $('edId').value.trim();
+      it.id = newId;
+      if (oldId && newId && oldId.toLowerCase() !== newId.toLowerCase()) {
+        state.items.forEach(x => { if ((x.parent || '').toLowerCase() === oldId.toLowerCase()) x.parent = newId; });
+      }
+      setDirty(true); renderPreview();
+    };
+    $('edId').onchange = () => renderTree();
+    $('edParent').onchange = () => { it.parent = $('edParent').value; setDirty(true); renderAll(); };
+    $('edOrder').onchange = () => { it.order = parseFloat($('edOrder').value) || 0; setDirty(true); renderAll(); };
+    $('edCmd').oninput = syncCmd;
+    $('edSilent').onchange = syncCmd;
+    $('edParams').oninput = () => { it.parameters = $('edParams').value; setDirty(true); renderPreview(); };
+    $('edFilter').oninput = () => {
+      it.matchExtensions = $('edFilter').value;
+      syncFilterChips();
+      setDirty(true); renderPreview();
+    };
+    $('edLabel').oninput = () => { it.labelText = $('edLabel').value; setDirty(true); renderPreview(); };
+    $('edLabel').onchange = () => renderTree();
+    $('edIcon').oninput = () => { it.iconGlyph = $('edIcon').value; setDirty(true); renderPreview(); };
+    $('edIcon').onchange = () => renderTree();
+    $('edShowLabel').onchange = () => { it.showLabel = $('edShowLabel').checked; setDirty(true); renderPreview(); };
+    $('edHideIcon').onchange = () => { it.hideIcon = $('edHideIcon').checked; setDirty(true); renderPreview(); };
+    $('edSepBefore').onchange = () => { it.separatorBefore = $('edSepBefore').checked; setDirty(true); renderPreview(); };
+    $('edSepAfter').onchange = () => { it.separatorAfter = $('edSepAfter').checked; setDirty(true); renderPreview(); };
+
+    card.querySelectorAll('[data-setcmd]').forEach(b => b.onclick = () => {
+      $('edSilent').checked = false;
+      $('edCmd').value = b.dataset.setcmd;
+      syncCmd();
+      renderTree();
+    });
+    card.querySelectorAll('[data-ins]').forEach(b => b.onclick = () => {
+      const inp = $(b.dataset.ins);
+      const val = b.dataset.val;
+      const start = inp.selectionStart ?? inp.value.length;
+      const end = inp.selectionEnd ?? inp.value.length;
+      const sep = (start > 0 && inp.value[start - 1] !== ' ' && inp.value[start - 1] !== '"') ? ' ' : '';
+      inp.value = inp.value.slice(0, start) + sep + val + inp.value.slice(end);
+      inp.dispatchEvent(new Event('input'));
+      inp.focus();
+    });
+    card.querySelectorAll('[data-togglefilter]').forEach(b => b.onclick = () => {
+      const tok = b.dataset.togglefilter;
+      const targetNorm = normFilterTok(tok);
+      const tokens = splitFilterTokens($('edFilter').value);
+      const exists = tokens.some(t => normFilterTok(t) === targetNorm);
+      const next = exists ? tokens.filter(t => normFilterTok(t) !== targetNorm) : [...tokens, tok];
+      $('edFilter').value = next.join(', ');
+      $('edFilter').dispatchEvent(new Event('input'));
+    });
+
+    $('edBrowseCmd').onclick = async () => {
+      try {
+        const res = await api('/api/browse?mode=cmd', { method: 'POST' });
+        if (res && res.ok && res.path) { $('edCmd').value = res.path; syncCmd(); renderTree(); }
+      } catch (e) { showToast('Browse failed: ' + e.message, 'err'); }
+    };
+    $('edBrowseIcon').onclick = async () => {
+      try {
+        const res = await api('/api/browse?mode=icon', { method: 'POST' });
+        if (res && res.ok && res.path) {
+          $('edIcon').value = res.path; it.iconGlyph = res.path; setDirty(true); renderAll();
+        }
+      } catch (e) { showToast('Browse failed: ' + e.message, 'err'); }
+    };
+    $('edPickGlyph').onclick = () => openGlyphPicker();
+    $('edDup').onclick = () => duplicateItem(selectedIdx);
+    $('edDel').onclick = () => deleteItem(selectedIdx);
+  }
+
+  function renderTreeKeepFocus() {
+    const activeId = document.activeElement?.id;
+    const selStart = document.activeElement?.selectionStart;
+    renderTree();
+    if (activeId && $(activeId)) {
+      const el = $(activeId);
+      el.focus();
+      if (typeof selStart === 'number' && el.setSelectionRange) el.setSelectionRange(selStart, selStart);
+    }
+  }
+
+  // ---- Glyph Picker ----
+  function openGlyphPicker() {
+    $('glyphSearch').value = '';
+    renderGlyphGrid('');
+    $('glyphModal').classList.add('open');
+    $('glyphSearch').focus();
+  }
+  function renderGlyphGrid(q) {
+    const query = (q || '').trim().toLowerCase();
+    const grid = $('glyphGrid');
+    grid.innerHTML = FLUENT_GLYPHS
+      .filter(([hex, name]) => !query || hex.toLowerCase().includes(query) || name.toLowerCase().includes(query))
+      .map(([hex, name]) => `<button type="button" class="glyph-cell" data-hex="${hex}"><span class="fluent">&#x${hex};</span><span>${esc(name)}</span><span>${hex}</span></button>`)
+      .join('');
+    grid.querySelectorAll('.glyph-cell').forEach(c => c.onclick = () => {
+      if (selectedIdx >= 0 && state.items[selectedIdx]) {
+        state.items[selectedIdx].iconGlyph = c.dataset.hex;
+        setDirty(true);
+        $('glyphModal').classList.remove('open');
+        renderAll();
+      }
+    });
+  }
+  $('glyphSearch').oninput = e => renderGlyphGrid(e.target.value);
+  $('btnCloseGlyph').onclick = () => $('glyphModal').classList.remove('open');
+  $('glyphModal').onclick = e => { if (e.target === $('glyphModal')) $('glyphModal').classList.remove('open'); };
+
+  // ---- Built-in Buttons & Layout Tabs ----
+  function renderBuiltins() {
+    const grid = $('builtinGrid');
+    grid.innerHTML = BUILTIN_DEFS.map(def => {
+      const hidden = !!(state.hideDefaultButtons && state.hideDefaultButtons[def.key]);
+      const lbl = (state.systemButtonLabels && state.systemButtonLabels[def.key]) || '';
+      return `<div class="builtin-card">
+        <span class="fluent">&#x${def.glyph};</span>
+        <div class="builtin-name">${esc(def.name)}</div>
+        <input class="input" data-blbl="${def.key}" value="${esc(lbl)}" placeholder="${esc(def.defaultLabel || 'Custom label')}" style="flex:1;min-width:90px">
+        <span class="hide-wrap"><span>Hide</span><label class="switch" title="Hide ${esc(def.name)}"><input type="checkbox" data-bhide="${def.key}"${hidden ? ' checked' : ''}><span class="slider"></span></label></span>
+      </div>`;
+    }).join('');
+
+    grid.querySelectorAll('[data-bhide]').forEach(cb => cb.onchange = () => {
+      state.hideDefaultButtons[cb.dataset.bhide] = cb.checked;
+      setDirty(true); renderPreview();
+    });
+    grid.querySelectorAll('[data-blbl]').forEach(inp => inp.oninput = () => {
+      state.systemButtonLabels[inp.dataset.blbl] = inp.value;
+      setDirty(true); renderPreview();
+    });
+
+    const ex = $('builtinExtras');
+    ex.innerHTML = EXTRA_HIDES.map(e => `
+      <div class="toggle-row">
+        <div class="toggle-info"><div class="toggle-title">${esc(e.name)}</div><div class="toggle-desc">${esc(e.desc)}</div></div>
+        <label class="switch"><input type="checkbox" data-ehide="${e.key}"${state.hideDefaultButtons[e.key] ? ' checked' : ''}><span class="slider"></span></label>
+      </div>`).join('');
+    ex.querySelectorAll('[data-ehide]').forEach(cb => cb.onchange = () => {
+      state.hideDefaultButtons[cb.dataset.ehide] = cb.checked;
+      setDirty(true); renderPreview();
+    });
+  }
+
+  function renderLayout() {
+    const mh = state.menuHover || { openOnHover: false, delay: 400 };
+    $('layoutBody').innerHTML = `
+      <div class="toggle-row">
+        <div class="toggle-info"><div class="toggle-title">Place custom buttons on the right side</div><div class="toggle-desc">Dock items on the secondary command bar next to Details/Preview toggles instead of the main left bar.</div></div>
+        <label class="switch"><input type="checkbox" id="optSecondary"${state.placeOnSecondaryBar ? ' checked' : ''}><span class="slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <div class="toggle-info"><div class="toggle-title">Show quick-access Settings button on toolbar</div><div class="toggle-desc">Places a compact gear button at the end of your custom items. You can still use internal:Settings in any menu when disabled.</div></div>
+        <label class="switch"><input type="checkbox" id="optGear"${state.showSettingsButton ? ' checked' : ''}><span class="slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <div class="toggle-info"><div class="toggle-title">Disable buttons instead of hiding them</div><div class="toggle-desc">Gray out items that don't match the current selection filter instead of collapsing them.</div></div>
+        <label class="switch"><input type="checkbox" id="optDisable"${state.disabledInsteadOfHidden ? ' checked' : ''}><span class="slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <div class="toggle-info"><div class="toggle-title">Open dropdown menus on hover</div><div class="toggle-desc">Expand custom and shell:clsid flyout menus automatically when resting the pointer over them.</div></div>
+        <label class="switch"><input type="checkbox" id="optHover"${mh.openOnHover ? ' checked' : ''}><span class="slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <div class="toggle-info"><div class="toggle-title">Hover open delay</div><div class="toggle-desc">Milliseconds to wait before opening a menu on hover (0 – 5000 ms).</div></div>
+        <div class="numbox${mh.openOnHover ? '' : ' is-disabled'}" id="hoverDelayBox">
+          <button type="button" class="numbox-btn fluent" id="btnDelayDec" title="Decrease by 50 ms">&#xE738;</button>
+          <input type="number" class="numbox-input" id="optHoverDelay" min="0" max="5000" step="50" value="${mh.delay}">
+          <span class="numbox-unit">ms</span>
+          <button type="button" class="numbox-btn fluent" id="btnDelayInc" title="Increase by 50 ms">&#xE710;</button>
+        </div>
+      </div>`;
+
+    const setDelay = val => {
+      const clamped = Math.max(0, Math.min(5000, Math.round(Number(val) || 0)));
+      state.menuHover.delay = clamped;
+      $('optHoverDelay').value = clamped;
+      setDirty(true);
+    };
+    $('optSecondary').onchange = e => { state.placeOnSecondaryBar = e.target.checked; setDirty(true); renderPreview(); };
+    $('optGear').onchange = e => { state.showSettingsButton = e.target.checked; setDirty(true); renderPreview(); };
+    $('optDisable').onchange = e => { state.disabledInsteadOfHidden = e.target.checked; setDirty(true); renderPreview(); };
+    $('optHover').onchange = e => {
+      state.menuHover.openOnHover = e.target.checked;
+      $('hoverDelayBox').classList.toggle('is-disabled', !e.target.checked);
+      setDirty(true);
+    };
+    $('btnDelayDec').onclick = () => setDelay((state.menuHover.delay || 0) - 50);
+    $('btnDelayInc').onclick = () => setDelay((state.menuHover.delay || 0) + 50);
+    $('optHoverDelay').onchange = e => setDelay(e.target.value);
+    $('optHoverDelay').oninput = e => {
+      const n = parseInt(e.target.value, 10);
+      if (Number.isFinite(n)) { state.menuHover.delay = n; setDirty(true); }
+    };
+  }
+
+  // ---- Shell Extensions Tab ----
+  async function loadShellExtensions(force = false) {
+    if (installedExts && !force) { renderShellExts(); return; }
+    $('extList').innerHTML = '<div class="empty-state">Scanning Windows Registry for shell extensions...</div>';
+    try {
+      const data = await api('/api/shell-extensions');
+      installedExts = data.extensions || [];
+      renderShellExts();
+    } catch (e) {
+      $('extList').innerHTML = `<div class="empty-state">Failed to scan: ${esc(e.message)}</div>`;
+    }
+  }
+  function renderShellExts() {
+    const q = ($('extSearch').value || '').trim().toLowerCase();
+    const filtered = (installedExts || []).filter(e =>
+      !q || (e.name + ' ' + e.clsid + ' ' + e.module + ' ' + e.kind).toLowerCase().includes(q)
+    );
+    if (!filtered.length) {
+      $('extList').innerHTML = '<div class="empty-state">No matching shell extensions found.</div>';
+      return;
+    }
+    $('extList').innerHTML = filtered.map((ext, i) => `
+      <div class="ext-card">
+        <div class="ext-meta">
+          <div class="ext-title"><span>${esc(ext.name)}</span><span class="tag accent">${esc(ext.kind)}</span>${ext.scopes ? `<span class="tag">${esc(ext.scopes)}</span>` : ''}</div>
+          <div class="ext-guid">${esc(ext.command)}</div>
+          <div class="hint">${esc(ext.module)}</div>
+        </div>
+        <button class="btn sm primary" data-addext="${i}"><span class="fluent">&#xE710;</span>Add as Dropdown</button>
+      </div>`).join('');
+    $('extList').querySelectorAll('[data-addext]').forEach(b => b.onclick = () => {
+      const ext = filtered[parseInt(b.dataset.addext, 10)];
+      const base = (ext.name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'shell_ext') + '_menu';
+      let id = base, n = 1;
+      while (state.items.some(x => x.id.toLowerCase() === id)) id = base + '_' + (++n);
+      state.items.push({
+        type: 'menu', id, parent: '', order: state.items.length + 1,
+        command: ext.command, parameters: '', matchExtensions: 'selected',
+        iconGlyph: ext.module || '', hideIcon: false, showLabel: true,
+        labelText: ext.name, separatorBefore: false, separatorAfter: false
+      });
+      selectedIdx = state.items.length - 1;
+      setDirty(true);
+      switchTab('toolbar');
+      renderAll();
+      showToast(`Added "${ext.name}" dropdown`);
+    });
+  }
+  $('extSearch').oninput = () => renderShellExts();
+  $('btnScanExt').onclick = () => loadShellExtensions(true);
+
+  // ---- Pre-Save Validation ----
+  function validateConfig(cfg) {
+    const errors = [];
+    const seenIds = new Map();
+    const guidRe = /^(?:shell:)?clsid:\s*"?\{?[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\}?"?$/i;
+
+    if (!Number.isFinite(cfg.menuHover?.delay) || cfg.menuHover.delay < 0 || cfg.menuHover.delay > 5000) {
+      errors.push({ msg: 'Hover open delay must be between 0 and 5000 ms.', tab: 'layout', field: 'optHoverDelay' });
+    }
+
+    cfg.items.forEach((it, idx) => {
+      const label = it.labelText || it.id || ('Item #' + (idx + 1));
+      const trimmedId = (it.id || '').trim();
+      if (!trimmedId) {
+        errors.push({ msg: `${label}: Item ID cannot be empty.`, tab: 'toolbar', idx, field: 'edId' });
+      } else {
+        const key = trimmedId.toLowerCase();
+        if (seenIds.has(key)) errors.push({ msg: `${label}: Duplicate Item ID "${trimmedId}".`, tab: 'toolbar', idx, field: 'edId' });
+        else seenIds.set(key, idx);
+      }
+
+      const cmd = (it.command || '').trim();
+      if (isInternalCmd(cmd)) {
+        const action = cmd.replace(/^(internal|int):/i, '').trim().toLowerCase();
+        if (!KNOWN_INTERNALS.has(action)) {
+          errors.push({ msg: `${label}: Unknown internal command "${cmd}".`, tab: 'toolbar', idx, field: 'edCmd' });
+        }
+      } else if (isShellClsid(cmd) && !guidRe.test(cmd)) {
+        errors.push({ msg: `${label}: Invalid shell CLSID format "${cmd}".`, tab: 'toolbar', idx, field: 'edCmd' });
+      }
+
+      let depth = 0;
+      const flt = it.matchExtensions || '';
+      for (const ch of flt) {
+        if (ch === '(') depth++;
+        else if (ch === ')') { depth--; if (depth < 0) break; }
+      }
+      if (depth !== 0) {
+        errors.push({ msg: `${label}: Unbalanced parentheses in extension filter.`, tab: 'toolbar', idx, field: 'edFilter' });
+      } else if (/only\(\s*\)/i.test(flt)) {
+        errors.push({ msg: `${label}: Empty only() filter requires at least one extension.`, tab: 'toolbar', idx, field: 'edFilter' });
+      }
+    });
+
+    cfg.items.forEach((it, idx) => {
+      const p = (it.parent || '').trim();
+      if (!p) return;
+      const label = it.labelText || it.id || ('Item #' + (idx + 1));
+      const pIdx = seenIds.get(p.toLowerCase());
+      if (pIdx === undefined) {
+        errors.push({ msg: `${label}: Parent menu "${p}" does not exist.`, tab: 'toolbar', idx, field: 'edParent' });
+      } else {
+        const pItem = cfg.items[pIdx];
+        if (pItem.type !== 'menu' && !isShellClsid(pItem.command)) {
+          errors.push({ msg: `${label}: Parent "${p}" is not a dropdown menu.`, tab: 'toolbar', idx, field: 'edParent' });
+        } else if (isDescendant(p, it.id)) {
+          errors.push({ msg: `${label}: Cyclic parent menu chain detected.`, tab: 'toolbar', idx, field: 'edParent' });
+        }
+      }
+    });
+
+    return errors;
+  }
+
+  function showValidationErrors(errors) {
+    const banner = $('valBanner');
+    if (!errors.length) { banner.classList.remove('show'); return; }
+    $('valList').innerHTML = errors.map((e, i) => `
+      <li class="val-item">
+        <span>• ${esc(e.msg)}</span>
+        <button type="button" class="btn sm" data-valjump="${i}">Fix</button>
+      </li>`).join('');
+    $('valList').querySelectorAll('[data-valjump]').forEach(b => b.onclick = () => {
+      const err = errors[parseInt(b.dataset.valjump, 10)];
+      switchTab(err.tab || 'toolbar');
+      if (typeof err.idx === 'number') selectItem(err.idx);
+      setTimeout(() => {
+        const el = err.field && $(err.field);
+        if (el) {
+          el.focus();
+          el.classList.add('invalid');
+          setTimeout(() => el.classList.remove('invalid'), 2400);
+        }
+      }, 30);
+    });
+    banner.classList.add('show');
+    document.querySelector('.content').scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  $('btnCloseVal').onclick = () => $('valBanner').classList.remove('show');
+
+  // ---- Import & Export (JSON + Windhawk YAML) ----
+  function yamlQuote(s) {
+    const str = String(s ?? '');
+    if (str === '') return "''";
+    if (/[\x00-\x1f\x7f]/.test(str)) return JSON.stringify(str);
+    // Require a leading letter or underscore so numbers, floats, dates, and flags stay strings
+    if (/^[A-Za-z_][A-Za-z0-9_.-]*$/.test(str) &&
+        !/^(true|false|null|yes|no|on|off|y|n|nan|inf)$/i.test(str)) {
+      return str;
+    }
+    return "'" + str.replace(/'/g, "''") + "'";
+  }
+  function generateWindhawkYaml() {
+    const lines = [
+      `configSource: auto`,
+      `showSettingsButton: ${state.showSettingsButton ? 1 : 0}`,
+      `placeOnSecondaryBar: ${state.placeOnSecondaryBar ? 1 : 0}`,
+      `disabledInsteadOfHidden: ${state.disabledInsteadOfHidden ? 1 : 0}`
+    ];
+    if (!state.items.length) {
+      lines.push('items: []');
+    } else {
+      lines.push('items:');
+      for (const it of state.items) {
+        const orderStr = (it.order !== undefined && it.order !== null && it.order !== '' && Number(it.order) !== 0)
+          ? String(it.order) : '';
+        lines.push(`  - type: ${it.type === 'menu' ? 'menu' : 'button'}`);
+        lines.push(`    id: ${yamlQuote(it.id)}`);
+        lines.push(`    parent: ${yamlQuote(it.parent)}`);
+        lines.push(`    order: ${yamlQuote(orderStr)}`);
+        lines.push(`    command: ${yamlQuote(it.command)}`);
+        lines.push(`    parameters: ${yamlQuote(it.parameters)}`);
+        lines.push(`    matchExtensions: ${yamlQuote(it.matchExtensions)}`);
+        lines.push(`    iconGlyph: ${yamlQuote(it.iconGlyph)}`);
+        lines.push(`    hideIcon: ${it.hideIcon ? 1 : 0}`);
+        lines.push(`    showLabel: ${it.showLabel ? 1 : 0}`);
+        lines.push(`    labelText: ${yamlQuote(it.labelText)}`);
+        lines.push(`    separatorBefore: ${it.separatorBefore ? 1 : 0}`);
+        lines.push(`    separatorAfter: ${it.separatorAfter ? 1 : 0}`);
+      }
+    }
+
+    const hideEntries = Object.entries(state.hideDefaultButtons || {});
+    if (!hideEntries.length) {
+      lines.push('hideDefaultButtons: {}');
+    } else {
+      lines.push('hideDefaultButtons:');
+      for (const [k, v] of hideEntries) lines.push(`  ${k}: ${v ? 1 : 0}`);
+    }
+
+    const labelEntries = Object.entries(state.systemButtonLabels || {}).filter(([, v]) => Boolean(v));
+    if (!labelEntries.length) {
+      lines.push('systemButtonLabels: {}');
+    } else {
+      lines.push('systemButtonLabels:');
+      for (const [k, v] of labelEntries) lines.push(`  ${k}: ${yamlQuote(v)}`);
+    }
+
+    const hoverDelay = Math.max(0, Math.min(5000, Math.round(Number(state.menuHover?.delay ?? 400)) || 0));
+    lines.push('menuHover:');
+    lines.push(`  openOnHover: ${state.menuHover?.openOnHover ? 1 : 0}`);
+    lines.push(`  delay: ${hoverDelay}`);
+    return lines.join('\n') + '\n';
+  }
+  function renderBackupTab() {
+    $('configPathHint').innerHTML = `Config file: <code>${esc(meta.configPath || '%LOCALAPPDATA%\\DynamicExplorerCommandBar\\config.json')}</code> • Active source: <b>${meta.loadedFromJson ? 'GUI config.json' : 'Windhawk Settings'}</b>`;
+    $('yamlExportArea').value = generateWindhawkYaml();
+  }
+  function cleanPayloadForSave() {
+    const copy = JSON.parse(JSON.stringify(state));
+    delete copy._meta;
+    return copy;
+  }
+
+  $('btnExportJson').onclick = () => {
+    const blob = new Blob([JSON.stringify(cleanPayloadForSave(), null, 2) + '\n'], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'dynamic-explorer-command-bar-config.json'; a.click();
+    URL.revokeObjectURL(a.href);
+    showToast('Downloaded config JSON');
+  };
+  $('btnImportJsonFile').onclick = () => $('jsonFileInput').click();
+  $('jsonFileInput').onchange = async e => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    try { applyImportedJson(await f.text()); }
+    catch (err) { showToast('Invalid JSON file: ' + err.message, 'err'); }
+    e.target.value = '';
+  };
+  $('btnApplyPastedJson').onclick = () => {
+    try { applyImportedJson($('pasteJsonArea').value); }
+    catch (err) { showToast('Invalid JSON: ' + err.message, 'err'); }
+  };
+  function applyImportedJson(text) {
+    const parsed = JSON.parse(text);
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.items)) throw new Error('Missing items array');
+    state = normalizeConfig(parsed);
+    selectedIdx = state.items.length ? 0 : -1;
+    setDirty(true);
+    renderAll();
+    showToast('Imported JSON — click Save & Apply to write to Explorer', 'warn');
+  }
+  $('btnCopyYaml').onclick = async () => {
+    try { await navigator.clipboard.writeText($('yamlExportArea').value); showToast('Copied Windhawk YAML'); }
+    catch { $('yamlExportArea').select(); document.execCommand('copy'); showToast('Copied Windhawk YAML'); }
+  };
+  $('btnDownloadYaml').onclick = () => {
+    const blob = new Blob([$('yamlExportArea').value], { type: 'text/yaml' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'dynamic-explorer-command-bar.yaml'; a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  $('btnImportWindhawk').onclick = async () => {
+    try {
+      const res = await api('/api/import-windhawk', { method: 'POST' });
+      if (res?.config) {
+        meta = res.config._meta || meta;
+        state = normalizeConfig(res.config);
+        selectedIdx = state.items.length ? 0 : -1;
+        setDirty(true);
+        renderAll();
+        showToast('Loaded Windhawk settings — click Save & Apply to save as config.json', 'warn');
+      }
+    } catch (e) { showToast('Import failed: ' + e.message, 'err'); }
+  };
+  $('btnResetDefaults').onclick = async () => {
+    if (!confirm('Delete config.json and fall back to Windhawk settings?')) return;
+    try {
+      const res = await api('/api/reset-defaults', { method: 'POST' });
+      if (res?.config) {
+        meta = res.config._meta || {};
+        state = normalizeConfig(res.config);
+        selectedIdx = state.items.length ? 0 : -1;
+        setDirty(false);
+        showValidationErrors([]);
+        renderAll();
+        showToast('Reset complete & Explorer refreshed');
+      }
+    } catch (e) { showToast('Reset failed: ' + e.message, 'err'); }
+  };
+
+  // ---- Navigation, Add, Save, Heartbeat & Shortcuts ----
+  function renderAboutTab() {
+    $('aboutVer').textContent = 'v' + (meta.modVersion || '1.2.0');
+    const cfgPath = meta.configPath || '%LOCALAPPDATA%\\DynamicExplorerCommandBar\\config.json';
+    $('aboutEnvBody').innerHTML = `
+      <div class="about-kv"><span class="about-k">Active Source</span><span class="about-v">${meta.loadedFromJson ? 'GUI config.json' : 'Windhawk Settings'}</span></div>
+      <div class="about-kv"><span class="about-k">Config File</span><span class="about-v"><code>${esc(cfgPath)}</code></span></div>
+      <div class="about-kv"><span class="about-k">Configured Items</span><span class="about-v">${state.items.length}</span></div>
+      <div class="about-kv"><span class="about-k">Loopback Endpoint</span><span class="about-v">127.0.0.1:${esc(location.port)} (on-demand)</span></div>`;
+  }
+  $('btnCopyCfgPath').onclick = async () => {
+    const p = meta.configPath || '%LOCALAPPDATA%\\DynamicExplorerCommandBar\\config.json';
+    try { await navigator.clipboard.writeText(p); showToast('Copied config.json path'); }
+    catch { showToast(p, 'warn'); }
+  };
+
+  function switchTab(name) {
+    closeCtxMenu();
+    closePreviewFlyout();
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+    document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('active', p.id === 'tab-' + name));
+    if (name === 'shellext') loadShellExtensions(false);
+    if (name === 'backup') renderBackupTab();
+    if (name === 'about') renderAboutTab();
+  }
+  $('sidebarNav').querySelectorAll('.nav-btn').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+
+  function addNewItem(type, explicitParent = null) {
+    const baseId = type === 'menu' ? 'new_menu' : 'new_button';
+    let id = baseId, n = 1;
+    while (state.items.some(x => x.id.toLowerCase() === id)) id = baseId + '_' + (++n);
+    const parent = explicitParent !== null
+      ? explicitParent
+      : ((selectedIdx >= 0 && state.items[selectedIdx] && (state.items[selectedIdx].type === 'menu' || isShellClsid(state.items[selectedIdx].command)))
+        ? state.items[selectedIdx].id : '');
+    state.items.push({
+      type, id, parent, order: getChildrenIndices(parent).length + 1,
+      command: type === 'menu' ? '' : 'wt.exe', parameters: '', matchExtensions: '',
+      iconGlyph: type === 'menu' ? 'E70D' : 'E756', hideIcon: false, showLabel: true,
+      labelText: type === 'menu' ? 'New Menu' : 'New Button',
+      separatorBefore: false, separatorAfter: false
+    });
+    if (parent) collapsedIds.delete(parent.toLowerCase());
+    selectedIdx = state.items.length - 1;
+    setDirty(true);
+    renderAll();
+  }
+  $('btnAddButton').onclick = () => addNewItem('button');
+  $('btnAddMenu').onclick = () => addNewItem('menu');
+  $('itemSearch').oninput = () => renderTree();
+  $('simSelect').onchange = () => renderPreview();
+
+  function applyTheme(dark) {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    $('themeLabel').textContent = dark ? 'Dark' : 'Light';
+  }
+  $('btnThemeToggle').onclick = () => {
+    applyTheme(document.documentElement.dataset.theme !== 'dark');
+    renderAll();
+  };
+
+  async function saveConfig() {
+    if (!dirty || disconnected) return;
+    const errors = validateConfig(state);
+    showValidationErrors(errors);
+    if (errors.length) {
+      showToast(`Cannot save: ${errors.length} validation issue${errors.length > 1 ? 's' : ''} found`, 'err');
+      return;
+    }
+    try {
+      const res = await api('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cleanPayloadForSave())
+      });
+      if (res && res.ok) {
+        meta = res.config?._meta || meta;
+        setDirty(false);
+        showValidationErrors([]);
+        updateSubtitle();
+        if ($('tab-backup').classList.contains('active')) renderBackupTab();
+        if (res.applied === false) {
+          showToast(res.warning || 'Saved config.json (switch Configuration source to Auto in Windhawk to apply)', 'warn');
+        } else {
+          showToast('Saved config.json & refreshed all File Explorer windows');
+        }
+      } else {
+        showToast(res?.error || 'Save failed', 'err');
+      }
+    } catch (e) {
+      if (e.message.includes('Failed to fetch')) setDisconnected(true);
+      showToast('Save failed: ' + e.message, 'err');
+    }
+  }
+  $('btnSave').onclick = saveConfig;
+  $('btnReload').onclick = () => loadInitial();
+
+  // Route app shortcuts cleanly and suppress distracting browser shortcuts (Print / View Source)
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      closeCtxMenu();
+      closePreviewFlyout();
+      $('glyphModal').classList.remove('open');
+      return;
+    }
+    if (e.ctrlKey || e.metaKey) {
+      const k = e.key.toLowerCase();
+      if (k === 's') { e.preventDefault(); saveConfig(); }
+      else if (k === 'p' || k === 'u') { e.preventDefault(); }
+      else if (k === 'r') { e.preventDefault(); loadInitial(); }
+    } else if (e.key === 'F5') {
+      e.preventDefault();
+      loadInitial();
+    }
+  });
+
+  let lastNarrow = window.innerWidth <= 960;
+  window.addEventListener('resize', () => {
+    closeCtxMenu();
+    closePreviewFlyout();
+    const nowNarrow = window.innerWidth <= 960;
+    if (nowNarrow !== lastNarrow && state) {
+      lastNarrow = nowNarrow;
+      if (!nowNarrow && selectedIdx < 0 && state.items.length > 0) selectedIdx = 0;
+      renderTree();
+    }
+  });
+
+  function normalizeConfig(raw) {
+    return {
+      schemaVersion: 1,
+      showSettingsButton: raw.showSettingsButton !== false,
+      placeOnSecondaryBar: raw.placeOnSecondaryBar !== false,
+      disabledInsteadOfHidden: !!raw.disabledInsteadOfHidden,
+      menuHover: {
+        openOnHover: !!(raw.menuHover && raw.menuHover.openOnHover),
+        delay: Number.isFinite(Number(raw.menuHover?.delay)) ? Number(raw.menuHover.delay) : 400
+      },
+      hideDefaultButtons: Object.assign({}, raw.hideDefaultButtons || {}),
+      systemButtonLabels: Object.assign({}, raw.systemButtonLabels || {}),
+      items: (raw.items || []).map((x, i) => ({
+        type: x.type === 'menu' ? 'menu' : 'button',
+        id: String(x.id || ('item_' + i)),
+        parent: String(x.parent || ''),
+        order: Number.isFinite(Number(x.order)) ? Number(x.order) : 0,
+        command: String(x.command || ''),
+        parameters: String(x.parameters || ''),
+        matchExtensions: String(x.matchExtensions || ''),
+        iconGlyph: String(x.iconGlyph || ''),
+        hideIcon: !!x.hideIcon,
+        showLabel: !!x.showLabel,
+        labelText: String(x.labelText || ''),
+        separatorBefore: !!x.separatorBefore,
+        separatorAfter: !!x.separatorAfter
+      }))
+    };
+  }
+
+  function updateSubtitle() {
+    const src = meta.loadedFromJson ? 'GUI config.json' : 'Windhawk Settings (unsaved to JSON)';
+    const warn = meta.useGuiJson === false ? ' • Config Source set to Windhawk-only' : '';
+    $('statusSubtitle').textContent = `Source: ${src}${warn}`;
+  }
+
+  function renderAll() {
+    updateSubtitle();
+    renderPreview();
+    renderTree();
+    renderBuiltins();
+    renderLayout();
+    if ($('tab-backup').classList.contains('active')) renderBackupTab();
+  }
+
+  async function sendPing() {
+    try {
+      await api('/api/ping', { method: 'POST' });
+      pingFailures = 0;
+      if (disconnected) setDisconnected(false);
+    } catch {
+      pingFailures++;
+      if (pingFailures >= 2) setDisconnected(true);
+    }
+  }
+  $('btnRetryConn').onclick = () => { pingFailures = 1; sendPing(); };
+
+  async function loadInitial() {
+    try {
+      const data = await api('/api/config');
+      pingFailures = 0;
+      setDisconnected(false);
+      meta = data._meta || {};
+      state = normalizeConfig(data);
+      applyTheme(meta.isDarkTheme !== undefined ? !!meta.isDarkTheme : matchMedia('(prefers-color-scheme:dark)').matches);
+      selectedIdx = (window.innerWidth > 960 && state.items.length > 0) ? 0 : -1;
+      showValidationErrors([]);
+      setDirty(false);
+      renderAll();
+    } catch (e) {
+      setDisconnected(true);
+      showToast('Could not load config from File Explorer: ' + e.message, 'err');
+    }
+  }
+
+  setInterval(sendPing, 15000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) sendPing(); });
+  window.addEventListener('focus', sendPing);
+  window.addEventListener('pagehide', () => {
+    try { navigator.sendBeacon('/api/shutdown?token=' + encodeURIComponent(TOKEN)); } catch {}
+  });
+
+  loadInitial();
+})();
+</script>
+</body>
+</html>
+)DECB_UI_JS3");
+    return kHtml;
 }
 
 // ============================================================================
@@ -7279,11 +12486,13 @@ void Wh_ModBeforeUninit() {
     g_unloading = true;
 }
 
-// Drain queued dispatches, remove injected XAML elements on UI threads, and
-// join worker threads
+// Stop loopback server, drain dispatches, remove injected XAML controls, and
+// join workers
 void Wh_ModUninit() {
     Wh_Log(L">");
     g_unloading = true;
+
+    StopSettingsServer();
 
     while (g_pendingDispatches > 0) {
         Sleep(10);
@@ -7324,8 +12533,5 @@ void Wh_ModSettingsChanged() {
         return;
     }
     LoadSettings();
-    for (HWND hWnd : GetFileExplorerWnds()) {
-        RunFromWindowThread(
-            hWnd, [](PVOID) { RefreshButtonsForCurrentThread(); }, nullptr);
-    }
+    RefreshAllExplorerWindows();
 }
